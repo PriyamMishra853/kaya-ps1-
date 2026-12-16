@@ -19,6 +19,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    sourceSets {
+        getByName("test").resources.srcDir("../app/src/main/assets")
+    }
 }
 
 dependencies {

@@ -1,0 +1,120 @@
+package com.kaya.scamshield.scam
+
+import com.kaya.scamshield.asr.HinglishNormalizer
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class HybridScamDetectorTest {
+
+    private lateinit var detector: HybridScamDetector
+
+    @Before
+    fun setUp() {
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(
+            requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json"))
+        )
+        val scorer = CalibratedWeightsTier2Scorer.fromJsonStream(
+            requireNotNull(cl.getResourceAsStream("rules/scam_intent_weights_v1.json"))
+        )
+        detector = HybridScamDetector(ontology = ontology, tier2Scorer = scorer)
+    }
+
+    private suspend fun evalRaw(raw: String, stress: Float = 0.3f, tsMs: Long): ScamVerdict {
+        val canonical = HinglishNormalizer.normalize(raw)
+        return detector.evaluate(
+            canonicalText = canonical,
+            rawText = raw,
+            acousticStressScore = stress,
+            timestampMs = tsMs
+        )
+    }
+
+    @Test
+    fun `TC1 Bank KYC OTP Hinglish call escalates cleanly and explains in one line`() = runTest {
+        val v1 = evalRaw("Hello sir main SBI KYC department se bol raha hoon", stress = 0.2f, tsMs = 500L)
+        assertEquals(RiskLevel.SAFE, v1.riskLevel)
+
+        val v2 = evalRaw("Aapka bank account do ghante mein block ho jayega", stress = 0.55f, tsMs = 2_800L)
+        assertTrue(v2.riskLevel != RiskLevel.SAFE)
+
+        val v3 = evalRaw("Abhi verify karne ke liye apna ओटीपी aur PIN bataiye", stress = 0.72f, tsMs = 5_400L)
+        assertEquals(RiskLevel.HIGH_RISK, v3.riskLevel)
+        assertEquals(TacticStage.S3_EXPLOIT_HOOK, v3.activeStage)
+        assertTrue(v3.oneLineReason.length <= 115)
+        assertTrue(v3.oneLineReason.contains("Bank", ignoreCase = true))
+        assertTrue(v3.oneLineReason.contains("OTP", ignoreCase = true))
+    }
+
+    @Test
+    fun `TC2 Courier Drugs FedEx scam triggers HIGH_RISK`() = runTest {
+        evalRaw("FedEx Mumbai se call hai aapke naam par ek parcel hai", stress = 0.3f, tsMs = 500L)
+        val v2 = evalRaw("Isme illegal drugs aur fake passport mile hain police case ban raha hai", stress = 0.7f, tsMs = 3_000L)
+        val v3 = evalRaw("Clearance ke liye turant UPI par security deposit bhejiye", stress = 0.75f, tsMs = 6_000L)
+
+        assertTrue(v2.riskLevel != RiskLevel.SAFE)
+        assertEquals(RiskLevel.HIGH_RISK, v3.riskLevel)
+        assertTrue(v3.oneLineReason.isNotBlank())
+    }
+
+    @Test
+    fun `TC3 Digital Arrest CBI TRAI scam triggers HIGH_RISK even before money ask`() = runTest {
+        evalRaw("TRAI vigilance aur CBI officer bol raha hoon aapka number band hoga", stress = 0.5f, tsMs = 500L)
+        val v2 = evalRaw("Aapke khilaf arrest warrant hai abhi aap digital arrest mein hain", stress = 0.8f, tsMs = 2_900L)
+
+        assertEquals(RiskLevel.HIGH_RISK, v2.riskLevel)
+        assertTrue(v2.oneLineReason.contains("digital-arrest", ignoreCase = true))
+    }
+
+    @Test
+    fun `TC4 AnyDesk TeamViewer screen-share fraud triggers HIGH_RISK`() = runTest {
+        evalRaw("Sir aapka refund pending hai main customer care se bol raha hoon", stress = 0.35f, tsMs = 400L)
+        val v2 = evalRaw("Play Store se Any Desk install karke code share kijiye", stress = 0.65f, tsMs = 2_800L)
+
+        assertEquals(RiskLevel.HIGH_RISK, v2.riskLevel)
+        assertEquals(TacticStage.S3_EXPLOIT_HOOK, v2.activeStage)
+        assertTrue(v2.oneLineReason.contains("AnyDesk", ignoreCase = true))
+    }
+
+    @Test
+    fun `TC5 Normal Bank EMI Reminder stays SAFE with zero false positives`() = runTest {
+        val v1 = evalRaw("Namaste yeh aapke HDFC home loan EMI ki friendly reminder call hai", stress = 0.25f, tsMs = 500L)
+        val v2 = evalRaw("Aapki due date paanch tareekh hai auto debit se kat jayega", stress = 0.25f, tsMs = 3_200L)
+        val v3 = evalRaw("Dhanyavaad bank kabhi bhi aapse OTP ya PIN nahi maangta", stress = 0.20f, tsMs = 6_200L)
+
+        assertEquals(RiskLevel.SAFE, v1.riskLevel)
+        assertEquals(RiskLevel.SAFE, v2.riskLevel)
+        assertEquals(RiskLevel.SAFE, v3.riskLevel)
+    }
+
+    @Test
+    fun `TC6 Normal Hinglish Friend Call stays SAFE even under loud acoustic stress`() = runTest {
+        val v1 = evalRaw("Arre bhai kahan pahuncha traffic bahut hai aaj", stress = 0.95f, tsMs = 500L)
+        val v2 = evalRaw("Haan bas metro se nikal raha hoon chai pe milte hain", stress = 0.95f, tsMs = 3_000L)
+
+        assertEquals(RiskLevel.SAFE, v1.riskLevel)
+        assertEquals(RiskLevel.SAFE, v2.riskLevel)
+    }
+
+    @Test
+    fun `TC7 Doorstep delivery confirmation stays SAFE`() = runTest {
+        val v = evalRaw("Sir aapka Amazon order gate ke paas hai delivery code de dijiye", stress = 0.30f, tsMs = 1_000L)
+        assertEquals(RiskLevel.SAFE, v.riskLevel)
+    }
+
+    @Test
+    fun `session reset wipes scam context and latency stays well under 150ms`() = runTest {
+        val scamVerdict = evalRaw("CBI digital arrest warrant hai abhi OTP bataiye", stress = 0.7f, tsMs = 1_000L)
+        assertEquals(RiskLevel.HIGH_RISK, scamVerdict.riskLevel)
+        assertTrue("Expected Tier1+Tier2 < 150 ms", (scamVerdict.tier1LatencyMs + scamVerdict.tier2LatencyMs) < 150L)
+
+        detector.resetSession()
+
+        val freshNormal = evalRaw("Bhai chai pe milte hain", stress = 0.2f, tsMs = 2_000L)
+        assertEquals(RiskLevel.SAFE, freshNormal.riskLevel)
+        assertEquals(TacticStage.S0_NEUTRAL, freshNormal.activeStage)
+    }
+}

@@ -6,29 +6,29 @@
 
 ## Current State
 
-- **Last Completed Phases**: **Phase 0 (Hour 0–1)**, **Phase 1 (Hour 1–3)**, and **Phase 2 (Hour 3–6)** — **COMPLETED & VERIFIED**
-- **Next Phase to Execute**: **Phase 3 (Hour 6–9) — Hybrid Scam Engine, Tactic State Machine & 1-Line Explainer**
+- **Last Completed Phases**: **Phase 0**, **Phase 1**, **Phase 2**, and **Phase 3** — **COMPLETED & VERIFIED**
+- **Next Phase to Execute**: **Phase 4 (Hour 9–11) — Intervention Overlay UI, Latency HUD & Zero-Internet Hardening**
 - **Build & Test Status**:
-  - `./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**
-  - `:core-audio:testDebugUnitTest` → **7 / 7 tests passed**
-  - `:core-asr:testDebugUnitTest` → **7 / 7 tests passed** (`HinglishNormalizerTest`: 4, `TranscriptOverlapDeduperTest`: 2, `ScriptedDemoAsrAndCoordinatorTest`: 1)
-  - `android/app/build/outputs/apk/debug/app-debug.apk` → **190M** (bundles `libsherpa-onnx-jni.so`, `libonnxruntime.so`, `silero_vad.onnx`, `whisper/tiny-*.int8.onnx`, and 6 demo WAV tracks)
-  - `aapt2 dump permissions` → Confirmed **no `INTERNET` or `ACCESS_NETWORK_STATE` permission**.
+  - `./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**
+  - **Total Unit Tests Passing**: **24 / 24** (`:core-audio`: 7/7, `:core-asr`: 7/7, `:core-scam`: 10/10)
+  - `aapt2 dump permissions android/app/build/outputs/apk/debug/app-debug.apk` → Confirmed **no `INTERNET` or `ACCESS_NETWORK_STATE` permission**.
 
 ---
 
-## Completed Deliverables (Phase 2)
+## Completed Deliverables (Phase 3)
 
-### On-Device Hinglish ASR & Normalization (`android/core-asr/` + `android/thirdparty-sherpa/`)
-- `android/thirdparty-sherpa/build.gradle.kts` — Gradle AAR wrapper for `sherpa-onnx-static-link-onnxruntime-2.0.4.aar` (40.1 MiB; statically links ONNX Runtime on ARM so `arm64-v8a`/`armeabi-v7a` have zero `libonnxruntime.so` conflict; `app/build.gradle.kts` adds `pickFirsts += setOf("**/libonnxruntime.so")` for `x86` and `noCompress += setOf("onnx")`).
-- `android/app/src/main/assets/models/whisper/` — Whisper Tiny INT8 multilingual ONNX (`tiny-encoder.int8.onnx` 12.3 MiB, `tiny-decoder.int8.onnx` 85.7 MiB, `tiny-tokens.txt` 798 KiB). Both the AAR and Whisper weights are present locally on disk and gitignored for fast pushes; any fresh clone restores them via `tools/fetch_models.sh`.
-- `AsrModels.kt` — `AsrConfig`, `AsrHealth`, `TranscriptSegment`, `StreamingAsrEngine`.
-- `HinglishNormalizer.kt` — Devanagari Unicode (`U+0900–U+097F`) → Romanized Hinglish transliterator, Whisper artifact stripper (`[BLANK_AUDIO]`, `(music)`), and phonetic drift canonicalizer (`"o t p"`/`"oh tee pee"` → `"otp"`, `"any desk"` → `"anydesk"`, `"see bee eye"` → `"cbi"`, `"a/c"` → `"account"`, etc.).
-- `TranscriptOverlapDeduper.kt` — Token-overlap + single-char fuzzy boundary merger preventing double-counting across `416 ms`-strided rolling `SpeechChunk` windows.
-- `SherpaOnnxAsrEngine.kt` — Offline `OfflineRecognizer` (`OfflineWhisperModelConfig`, `language="hi"`, bounded 2-thread executor, per-chunk latency telemetry).
-- `ScriptedDemoAsrEngine.kt` — Deterministic timestamp-aligned fallback engine for headless JVM pipeline verification.
-- `AsrPipelineCoordinator.kt` — Connects `:core-audio` `Flow<SpeechChunk>` to `StreamingAsrEngine` with thermal partial-stride shedding (`thermalThrottleActive`).
-- Unit tests: `HinglishNormalizerTest.kt`, `TranscriptOverlapDeduperTest.kt`, `ScriptedDemoAsrAndCoordinatorTest.kt`.
+### Hybrid Scam Engine, State Machine & One-Line Explainer (`android/core-scam/` + `tools/scam-model-trainer/`)
+- `android/app/src/main/assets/rules/scam_ontology_v1.json` — Weighted Indian fraud ontology covering `impersonation` (SBI/HDFC/ICICI/RBI/TRAI/CBI/NCB/FedEx/Customs), `panic_coercion` (account block, digital arrest, arrest warrant, drugs, secrecy), `exploit_hook` (OTP, UPI PIN, CVV, AnyDesk, TeamViewer, QuickSupport, safe account), and `benign_advisory` damping entries.
+- `tools/scam-model-trainer/train_and_export_onnx.py` — Pure-Python trainer & ONNX IR v7/Opset 13 exporter (`47/47` exact multi-label match) producing:
+  - `android/app/src/main/assets/models/scam_intent_v1.onnx` (`16 KiB` `Gemm + Sigmoid` ONNX graph)
+  - `android/app/src/main/assets/rules/scam_intent_weights_v1.json` (`38 KiB` calibrated weights for JVM tests & fallback)
+- `SimpleJsonParser.kt` & `ScamOntologyLoader.kt` — Zero-dependency JSON loader compatible with Android & pure JVM tests.
+- `Tier1FuzzyMatcher.kt` — Exact + Jaro-Winkler fuzzy matcher (`< 10 ms`) with defensive OTP advisory guards (`"bank kabhi bhi OTP nahi maangta"`) and doorstep delivery guards.
+- `HinglishFeatureVectorizer.kt` & `Tier2IntentScorer.kt` — Deterministic 1024-dim FNV-1a hashed word/bigram/char-4gram L2 vectorizer + `OnnxTier2Scorer` (`onnxruntime-android`) & `CalibratedWeightsTier2Scorer`.
+- `TacticStateMachine.kt` — `45 s` / 8-turn rolling context window with exponential time decay tracking `S0_NEUTRAL` → `S1_IMPERSONATION` → `S2_PANIC_COERCION` → `S3_EXPLOIT_HOOK`.
+- `OneLineExplainer.kt` — Grounded slot-filled 1-line reason synthesizer (`<= 115 chars`, zero hallucination).
+- `HybridScamDetector.kt` — Fuses Tier 1 + Tier 2 + Escalation Convergence + bounded Acoustic Stress (`0.0..0.12`) + Benign Damping.
+- Unit tests: `Tier1FuzzyMatcherTest.kt` (2 tests) & `HybridScamDetectorTest.kt` (8 tests covering TC1–TC7 + session reset & `< 150 ms` latency).
 
 ---
 
@@ -40,16 +40,23 @@
   ```bash
   export JAVA_HOME=/opt/homebrew/Cellar/openjdk@17/17.0.21.0.2/libexec/openjdk.jdk/Contents/Home
   export GRADLE_USER_HOME=/tmp/gradle-home
-  cd android && ./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :app:assembleDebug
+  cd android && ./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :app:assembleDebug
   ```
 
 ---
 
-## Exact Next Step (Phase 3 Resume Pointer)
+## Exact Next Step (Phase 4 Resume Pointer)
 
-Start **Phase 3 (Hour 6–9) — Hybrid Scam Engine, Tactic State Machine & 1-Line Explainer** in `android/core-scam/` and `tools/`:
-1. Author `android/app/src/main/assets/rules/scam_ontology_v1.json` (weighted canonical Indian scam phrases across `IMPERSONATION`, `PANIC_COERCION`, `EXPLOIT_HOOK`, and `BENIGN_ADVISORY` damping rules).
-2. Train/export a compact, quantized INT8 ONNX text intent classifier (`tools/scam-model-trainer/train_and_export_onnx.py` using Hinglish scam + benign call utterances) OR deterministic calibrated n-gram/logistic ONNX model loaded via `onnxruntime-android` (`Tier2OnnxClassifier.kt`), plus a clean `Tier1FuzzyMatcher.kt` (`< 10 ms`, Jaro-Winkler / phonetic matching).
-3. Implement `TacticStateMachine.kt` (`S0_NEUTRAL` → `S1_IMPERSONATION` → `S2_PANIC_COERCION` → `S3_EXPLOIT_HOOK`) over a `45 s` rolling context window with exponential time decay, benign-context damping (e.g., `"bank kabhi bhi otp nahi maangta"` / `"emi reminder"`), and bounded acoustic stress fusion (`0.0..0.12`).
-4. Implement `OneLineExplainer.kt` (slot-filled grounded templates `< 120 chars`, zero hallucination) and `HybridScamDetector.kt` implementing `ScamDetector`.
-5. Add comprehensive `:core-scam` unit tests covering all 6+ scenarios (OTP, Courier Drugs, Digital Arrest, AnyDesk/UPI, Normal Bank Reminder, Normal Friend Call) + latency checks (`< 150 ms`), verify build & tests, update `docs/PLAN.md` + `HANDOFF.md`, and commit & push.
+Start **Phase 4 (Hour 9–11) — Intervention Overlay UI, Latency HUD & Zero-Internet Hardening** in `android/benchmark-harness/` and `android/app/`:
+1. Implement `android/benchmark-harness/`:
+   - `DemoScenarioRepository.kt` (parses `assets/demo_audio/demo_scenarios.json` into `DemoScenario` list)
+   - `LatencyTracker.kt` (captures monotonic `triggerSpokenAtNanos` → `alertRenderedAtNanos` and computes `latencyMs` & `< 3000 ms` SLA status).
+2. Implement `android/app/` Service & Engine Orchestration:
+   - `ShieldOrchestrator.kt` — Wires `AudioFrameSource` (`LiveMicAudioSource` or `DeterministicWavAudioSource`) → `VadSegmenter` (`SileroVadProcessor` with `EnergyZcrVadProcessor` fallback) → `AsrPipelineCoordinator` (`SherpaOnnxAsrEngine` with `ScriptedDemoAsrEngine` demo option) → `HybridScamDetector` (`OnnxTier2Scorer` with `CalibratedWeightsTier2Scorer` fallback) → `StateFlow<ShieldUiState>`.
+   - `CallShieldForegroundService.kt` — Sticky `FOREGROUND_SERVICE_TYPE_MICROPHONE` service + `PowerManager.OnThermalStatusChangedListener` (API 29+) + `TelephonyCallback`/`PhoneStateListener` auto-wipe on `CALL_STATE_IDLE`.
+   - `ScamAlertOverlayManager.kt` — `SYSTEM_ALERT_WINDOW` Compose/View top warning banner + `NotificationCompat` High-Priority Heads-Up fallback + distinct `VibrationEffect` haptic alert.
+3. Build Jetpack Compose UI (`MainActivity.kt` / `ShieldDashboardScreen.kt`):
+   - Live Shield toggle + Mode switcher (**Live Speakerphone Mode** vs **Deterministic Stage Demo Mode** with all 6 scenarios).
+   - Live Hinglish transcript feed with highlighted trigger chips, 3-stage Tactic Escalation indicator, acoustic stress bar, 1-line warning banner, and live `ms` Latency Stopwatch HUD.
+   - Zero-Cloud Privacy Verification badge (runtime manifest/permission check proving `INTERNET` is absent).
+4. Verify full multi-module unit tests + `:app:assembleDebug` + `aapt2 dump permissions`, update `docs/PLAN.md` + `HANDOFF.md`, and commit & push.

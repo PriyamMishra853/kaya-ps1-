@@ -38,8 +38,8 @@ kaya-ps1-/
 | **Phase 0** | Hour 0–1 | Environment Setup, Gradle Skeleton & Model Benchmarking | `[x] DONE` | JDK 17 + Android 35 build passes; `app-debug.apk` built; `aapt2` confirms zero `INTERNET` permission; `silero_vad.onnx` (2.1M) staged |
 | **Phase 1** | Hour 1–3 | Dual-Mode Audio Ingestion & Silero VAD Pipeline | `[x] DONE` | Live speakerphone `AudioRecord` + Deterministic WAV Harness + `SileroVadProcessor` + `VadSegmenter` + `PcmRingBuffer` implemented; 7/7 `:core-audio` unit tests pass |
 | **Phase 2** | Hour 3–6 | On-Device Hinglish ASR & Script Normalizer | `[x] DONE` | `sherpa-onnx` static-link AAR (`v2.0.4`) + Whisper Tiny INT8 + `HinglishNormalizer` + `TranscriptOverlapDeduper` + `AsrPipelineCoordinator`; 7/7 `:core-asr` tests pass; APK builds cleanly |
-| **Phase 3** | Hour 6–9 | Hybrid Scam Engine, Tactic State Machine & 1-Line Explainer | `[ ] NEXT` | Detects OTP/Digital Arrest/Courier/AnyDesk; 0 false positives on Normal Bank & Friend tracks |
-| **Phase 4** | Hour 9–11 | Intervention Overlay UI, Latency HUD & Zero-Internet Hardening | `[ ] PENDING` | `SYSTEM_ALERT_WINDOW` + Heads-up alert + `ms` stopwatch; `INTERNET` permission absent in APK |
+| **Phase 3** | Hour 6–9 | Hybrid Scam Engine, Tactic State Machine & 1-Line Explainer | `[x] DONE` | `scam_ontology_v1.json` + Tier 1 fuzzy + Tier 2 `scam_intent_v1.onnx` + `TacticStateMachine` + `OneLineExplainer`; 10/10 `:core-scam` tests pass (`0` false positives) |
+| **Phase 4** | Hour 9–11 | Intervention Overlay UI, Latency HUD & Zero-Internet Hardening | `[ ] NEXT` | `SYSTEM_ALERT_WINDOW` + Heads-up alert + `ms` stopwatch; `INTERNET` permission absent in APK |
 | **Phase 5** | Hour 11–12 | Full Test Matrix, Latency Recording & Demo Rehearsal | `[ ] PENDING` | All 6+ verification scenarios pass `< 3000ms` SLA on target hardware; APK + demo ready |
 
 ---

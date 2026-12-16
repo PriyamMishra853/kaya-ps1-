@@ -13,12 +13,52 @@ enum class TacticStage {
     S3_EXPLOIT_HOOK
 }
 
+data class OntologyEntry(
+    val phrase: String,
+    val weight: Float,
+    val label: String
+)
+
+data class ScamOntology(
+    val version: String,
+    val impersonation: List<OntologyEntry>,
+    val panicCoercion: List<OntologyEntry>,
+    val exploitHook: List<OntologyEntry>,
+    val benignAdvisory: List<OntologyEntry>
+)
+
+data class MatchedTrigger(
+    val category: String,
+    val phrase: String,
+    val label: String,
+    val score: Float
+)
+
+data class Tier1Result(
+    val impersonationScore: Float,
+    val panicScore: Float,
+    val exploitScore: Float,
+    val benignScore: Float,
+    val matchedTriggers: List<MatchedTrigger>,
+    val latencyMs: Long
+)
+
+data class Tier2IntentScores(
+    val impersonation: Float,
+    val panicCoercion: Float,
+    val exploitHook: Float,
+    val benignAdvisory: Float,
+    val latencyMs: Long
+)
+
 data class ScamVerdict(
     val riskLevel: RiskLevel,
     val riskScore: Float,
     val activeStage: TacticStage,
     val oneLineReason: String,
     val matchedTriggers: List<String>,
+    val tier1LatencyMs: Long = 0L,
+    val tier2LatencyMs: Long = 0L,
     val evaluatedAtNanos: Long
 )
 
