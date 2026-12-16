@@ -8,7 +8,6 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.kaya.scamshield.asr.AsrConfig
 import com.kaya.scamshield.asr.AsrPipelineCoordinator
@@ -117,21 +116,9 @@ class ShieldOrchestrator(private val appContext: Context) {
         } else {
             true
         }
-        val hasSms = ContextCompat.checkSelfPermission(
-            appContext,
-            Manifest.permission.SEND_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-
         val callActive = try {
             val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            val inComm = am?.mode == AudioManager.MODE_IN_CALL || am?.mode == AudioManager.MODE_IN_COMMUNICATION
-            val tmOffhook = if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
-                val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-                tm?.callState == TelephonyManager.CALL_STATE_OFFHOOK
-            } else {
-                false
-            }
-            inComm || tmOffhook
+            am?.mode == AudioManager.MODE_IN_CALL || am?.mode == AudioManager.MODE_IN_COMMUNICATION
         } catch (_: Throwable) {
             false
         }
@@ -141,7 +128,7 @@ class ShieldOrchestrator(private val appContext: Context) {
                 hasMicPermission = hasMic,
                 hasOverlayPermission = hasOverlay,
                 hasNotificationPermission = hasNotif,
-                hasSmsPermission = hasSms,
+                hasSmsPermission = true,
                 isTelephonyCallActive = callActive
             )
         }

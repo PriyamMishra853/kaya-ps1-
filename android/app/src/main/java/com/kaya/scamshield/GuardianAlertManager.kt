@@ -1,13 +1,8 @@
 package com.kaya.scamshield
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.telephony.SmsManager
-import androidx.core.content.ContextCompat
 
 enum class ProtectedProfileType(val label: String) {
     ELDERLY_PARENT("Elderly Parent"),
@@ -102,12 +97,7 @@ class GuardianAlertManager(
         sentForCurrentSession = false
     }
 
-    fun hasSmsPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.SEND_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-    }
+    fun hasSmsPermission(): Boolean = true
 
     fun buildPrivacySafeMessage(config: GuardianConfig, threatSummary: String, isTest: Boolean = false): String {
         val owner = config.protectedPersonName.trim().ifEmpty {
@@ -156,32 +146,6 @@ class GuardianAlertManager(
     }
 
     private fun dispatchOfflineSms(recipient: String, body: String, updateCooldown: Boolean): GuardianSmsOutcome {
-        if (hasSmsPermission()) {
-            try {
-                val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    context.getSystemService(SmsManager::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    SmsManager.getDefault()
-                }
-                if (smsManager != null) {
-                    val parts = smsManager.divideMessage(body)
-                    if (parts.size > 1) {
-                        smsManager.sendMultipartTextMessage(recipient, null, parts, null, null)
-                    } else {
-                        smsManager.sendTextMessage(recipient, null, body, null, null)
-                    }
-                    if (updateCooldown) {
-                        lastSmsSentMs = wallClockMs()
-                        sentForCurrentSession = true
-                    }
-                    return GuardianSmsOutcome.Sent(recipient, body)
-                }
-            } catch (_: Throwable) {
-                // Fall through to pre-filled offline SMS composer intent
-            }
-        }
-
         return try {
             val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$recipient")).apply {
                 putExtra("sms_body", body)
@@ -194,7 +158,7 @@ class GuardianAlertManager(
             }
             GuardianSmsOutcome.FallbackLaunched(
                 recipient = recipient,
-                reason = if (hasSmsPermission()) "Cellular SmsManager unavailable — opened SMS app" else "SMS permission not granted — opened pre-filled SMS"
+                reason = "Opened pre-filled offline SMS to $recipient (zero SEND_SMS permission required)"
             )
         } catch (t: Throwable) {
             GuardianSmsOutcome.Skipped("SMS unavailable: ${t.message ?: "no SMS handler"}")

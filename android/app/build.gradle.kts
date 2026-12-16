@@ -12,8 +12,8 @@ android {
         applicationId = "com.kaya.scamshield"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-hackathon"
+        versionCode = 22
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -22,9 +22,31 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("KAYA_RELEASE_KEYSTORE")
+                ?: "${System.getProperty("user.home")}/.android/kaya_release.jks"
+            val ksFile = file(ksPath)
+            if (ksFile.exists()) {
+                storeFile = ksFile
+                storePassword = System.getenv("KAYA_KEYSTORE_PASS") ?: "kayaPs1Shield2026"
+                keyAlias = System.getenv("KAYA_KEY_ALIAS") ?: "kaya-shield"
+                keyPassword = System.getenv("KAYA_KEY_PASS") ?: "kayaPs1Shield2026"
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            isDebuggable = false
             isMinifyEnabled = false
+            val releaseSign = signingConfigs.getByName("release")
+            if (releaseSign.storeFile?.exists() == true) {
+                signingConfig = releaseSign
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

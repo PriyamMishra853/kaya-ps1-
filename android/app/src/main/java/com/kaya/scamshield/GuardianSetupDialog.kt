@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -190,14 +189,11 @@ fun GuardianSetupDialog(
                 }
 
                 if (autoSms && !hasSmsPermission) {
-                    OutlinedButton(
-                        onClick = onRequestSmsPermission,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Sms, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Grant Offline SMS Permission", fontSize = 12.sp)
-                    }
+                    Text(
+                        text = "Opens your offline Messages app pre-filled with the alert (Play Protect safe).",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.sp
+                    )
                 }
 
                 statusMessage?.let { msg ->

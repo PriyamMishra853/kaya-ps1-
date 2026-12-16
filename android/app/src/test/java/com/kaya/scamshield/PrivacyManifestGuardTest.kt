@@ -28,8 +28,8 @@ class PrivacyManifestGuardTest {
             "APK must explicitly disable cloud backup (allowBackup=false)",
             xmlWithoutComments.contains("""android:allowBackup="false"""")
         )
-        assertTrue(
-            "Offline Guardian Mode uses cellular SEND_SMS only",
+        assertFalse(
+            "APK must omit SEND_SMS to prevent Play Protect sideload fraud blocks",
             xmlWithoutComments.contains("android.permission.SEND_SMS")
         )
     }

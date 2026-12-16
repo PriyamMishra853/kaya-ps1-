@@ -49,12 +49,6 @@ class MainActivity : ComponentActivity() {
                 orchestrator.refreshPermissions()
             }
 
-            val smsLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) {
-                orchestrator.refreshPermissions()
-            }
-
             val contactPickerLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult()
             ) { result ->
@@ -95,7 +89,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onRequestSmsPermission = {
-                            smsLauncher.launch(Manifest.permission.SEND_SMS)
+                            // Guardian Mode launches pre-filled cellular SMS safely without SEND_SMS permission
                         },
                         onPickContact = {
                             val pickIntent = Intent(
