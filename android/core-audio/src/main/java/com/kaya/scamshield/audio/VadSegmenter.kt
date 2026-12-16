@@ -9,7 +9,8 @@ import kotlin.math.abs
 /**
  * Combines PcmRingBuffer, VadProcessor, and AcousticStressExtractor to emit:
  *  - Live [vadEvents] (every 32 ms frame) for HUD visualization
- *  - Rolling [speechChunks] (every ~576 ms stride while speaking + endpoint flush) for ASR
+ *  - Rolling [speechChunks] (~1.44s cadence -> ~1.9-2.2s end-to-end read+detect cycle under 3s SLA)
+ *    and endpoint flush on natural pauses (~576 ms silence) for continuous paragraph breaks.
  */
 class VadSegmenter(
     private val vadProcessor: VadProcessor,
@@ -17,9 +18,9 @@ class VadSegmenter(
     private val stressExtractor: AcousticStressExtractor = AcousticStressExtractor(),
     private val speechThreshold: Float = 0.22f,
     private val preRollFrames: Int = 10,        // 320 ms
-    private val strideFrames: Int = 18,         // 576 ms between rolling ASR chunks
-    private val maxWindowFrames: Int = 110,     // ~3.52 s rolling context for Whisper Hinglish
-    private val hangoverFrames: Int = 14        // 448 ms silence before endpoint flush
+    private val strideFrames: Int = 45,         // 1440 ms (~2s continuous evaluation cycle with Whisper)
+    private val maxWindowFrames: Int = 125,     // ~4.0 s rolling phrase context so acronyms/context never clip
+    private val hangoverFrames: Int = 18        // 576 ms silence before natural pause break
 ) {
     private val _vadEvents = MutableSharedFlow<VadEvent>(
         replay = 0,

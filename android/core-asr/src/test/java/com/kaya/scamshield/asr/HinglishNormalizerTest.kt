@@ -79,4 +79,19 @@ class HinglishNormalizerTest {
             assertEquals("Artifact '$artifact' should strip cleanly", "", HinglishNormalizer.stripAsrArtifacts(artifact))
         }
     }
+
+    @Test
+    fun `canonicalizes Hindi script scam phrases emitted when speech model set to Hindi or Auto`() {
+        val raw = "पुलिस सीबीआई डिजिटल अरेस्ट आपका अकाउंट सस्पेंड होगा एनीडेस्क डाउनलोड करके ओटीपी शेयर कीजिए"
+        val normalized = HinglishNormalizer.normalize(raw)
+
+        assertTrue(normalized.contains("police"))
+        assertTrue(normalized.contains("cbi"))
+        assertTrue(normalized.contains("digital arrest"))
+        assertTrue(normalized.contains("account"))
+        assertTrue(normalized.contains("suspend"))
+        assertTrue(normalized.contains("anydesk"))
+        assertTrue(normalized.contains("otp"))
+        assertTrue(normalized.contains("share"))
+    }
 }

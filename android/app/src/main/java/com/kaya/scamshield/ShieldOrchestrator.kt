@@ -5,8 +5,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicLong
 import android.provider.Settings
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
@@ -52,6 +55,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -567,6 +571,116 @@ class ShieldOrchestrator(private val appContext: Context) {
         wavSource.start(scope)
     }
 
+    fun startUploadedAudio(uri: Uri) {
+        scope.launch {
+            _uiState.update {
+                it.copy(
+                    mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
+                    audioHealthDetail = "Decoding selected recording in RAM (zero disk save)...",
+                    asrHealthDetail = "Preparing Whisper Tiny INT8 (${_uiState.value.asrLanguageCode.ifEmpty { "auto" }.uppercase()})"
+                )
+            }
+
+            val decoded = try {
+                withContext(Dispatchers.IO) {
+                    UriAudioDecoder.decodeToWav16kMono(appContext, uri)
+                }
+            } catch (t: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isShieldActive = false,
+                        audioHealthDetail = "Audio decode failed: ${t.message ?: t.javaClass.simpleName}"
+                    )
+                }
+                return@launch
+            }
+
+            sessionMutex.withLock {
+                stopInternal(clearTranscripts = true)
+                guardianManager.resetSessionCooldown()
+                val scenarioId = "uploaded_audio"
+                latencyTracker.resetScenario(scenarioId)
+
+                val detector = buildOrReuseDetector()
+                detector.resetSession()
+
+                val asr = try {
+                    getOrInitWhisperEngine().also { it.resetSession() }
+                } catch (t: Throwable) {
+                    _uiState.update {
+                        it.copy(
+                            isShieldActive = false,
+                            asrHealthDetail = "Speech model load failed: ${t.message ?: t.javaClass.simpleName}"
+                        )
+                    }
+                    return@withLock
+                }
+                activeAsrEngine = asr
+
+                val vadProcessor = createBestVadProcessor()
+                val vadSegmenter = VadSegmenter(vadProcessor = vadProcessor)
+                activeVadProcessor = vadProcessor
+                activeVadSegmenter = vadSegmenter
+
+                val wavBytes = decoded.wav16kMonoBytes
+                val wavSource = DeterministicWavAudioSource(
+                    streamProvider = { ByteArrayInputStream(wavBytes) },
+                    triggers = emptyList(),
+                    realTimePacing = true,
+                    nanoClock = { SystemClock.elapsedRealtimeNanos() },
+                    onCompleted = {
+                        scope.launch {
+                            try {
+                                vadSegmenter.flushPending()
+                            } catch (_: Exception) {
+                            }
+                            _uiState.update {
+                                it.copy(
+                                    isShieldActive = false,
+                                    audioHealthDetail = "Completed uploaded audio: ${decoded.displayName}"
+                                )
+                            }
+                        }
+                    }
+                )
+                activeSource = wavSource
+
+                _uiState.update {
+                    it.copy(
+                        isShieldActive = true,
+                        mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
+                        uploadedAudioName = decoded.displayName,
+                        riskLevel = RiskLevel.SAFE,
+                        riskScore = 0f,
+                        activeStage = TacticStage.S0_NEUTRAL,
+                        alertTitle = "SHIELD ACTIVE — SAFE",
+                        oneLineReason = "Analyzing uploaded audio (${decoded.durationMs / 1000}s) locally...",
+                        matchedTriggers = emptyList(),
+                        transcriptEntries = emptyList(),
+                        latestMeasurement = null,
+                        allMeasurements = latencyTracker.measurements.value,
+                        guardianStatusMessage = null,
+                        audioHealthDetail = "Ephemeral RAM stream: ${decoded.displayName}",
+                        asrHealthDetail = asr.health.value.modelName
+                    )
+                }
+
+                bindSessionPipelines(
+                    scenarioId = scenarioId,
+                    source = wavSource,
+                    vadSegmenter = vadSegmenter,
+                    asr = asr,
+                    detector = detector
+                )
+
+                if (_uiState.value.playDemoAudioAloud) {
+                    wavAudioPlayer.playAsync(scope) { ByteArrayInputStream(wavBytes) }
+                }
+                wavSource.start(scope)
+            }
+        }
+    }
+
     fun stopAndWipeSession() {
         scope.launch {
             sessionMutex.withLock {
@@ -575,6 +689,7 @@ class ShieldOrchestrator(private val appContext: Context) {
                 _uiState.update {
                     it.copy(
                         isShieldActive = false,
+                        uploadedAudioName = null,
                         riskLevel = RiskLevel.SAFE,
                         riskScore = 0f,
                         activeStage = TacticStage.S0_NEUTRAL,
@@ -671,6 +786,13 @@ class ShieldOrchestrator(private val appContext: Context) {
             }
         }
 
+        val lastChunkCapturedNanos = AtomicLong(0L)
+        sessionJobs += scope.launch {
+            vadSegmenter.speechChunks.collect { chunk ->
+                lastChunkCapturedNanos.set(chunk.capturedAtNanos)
+            }
+        }
+
         sessionJobs += scope.launch {
             var latestScore = 0f
             var latestLevel = RiskLevel.SAFE
@@ -701,7 +823,14 @@ class ShieldOrchestrator(private val appContext: Context) {
 
                     if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
                         val renderNanos = SystemClock.elapsedRealtimeNanos()
-                        val recorded = latencyTracker.onAlertRendered(scenarioId, renderNanos)
+                        var recorded = latencyTracker.onAlertRendered(scenarioId, renderNanos)
+                        if (recorded == null && scenarioId == "uploaded_audio") {
+                            val onset = lastChunkCapturedNanos.get()
+                            if (onset > 0L) {
+                                latencyTracker.onTriggerSpoken(scenarioId, "detected_scam_phrase", onset)
+                                recorded = latencyTracker.onAlertRendered(scenarioId, SystemClock.elapsedRealtimeNanos())
+                            }
+                        }
                         if (recorded != null) {
                             newMeasurement = recorded
                         }
@@ -722,16 +851,25 @@ class ShieldOrchestrator(private val appContext: Context) {
                     }
                 }
 
-                val uiItem = TranscriptUiItem(
-                    id = seg.id,
-                    text = seg.rawText,
-                    timestampMs = seg.endMs,
-                    isPartial = seg.isPartial,
-                    matchedTriggers = latestTurnTriggers
-                )
-
                 _uiState.update { cur ->
                     val existingIdx = cur.transcriptEntries.indexOfFirst { it.id == seg.id }
+                    val mergedText = if (existingIdx >= 0) {
+                        mergeRollingUtteranceText(cur.transcriptEntries[existingIdx].text, seg.rawText)
+                    } else {
+                        seg.rawText
+                    }
+                    val mergedTriggers = if (existingIdx >= 0) {
+                        (cur.transcriptEntries[existingIdx].matchedTriggers + latestTurnTriggers).distinct()
+                    } else {
+                        latestTurnTriggers
+                    }
+                    val uiItem = TranscriptUiItem(
+                        id = seg.id,
+                        text = mergedText,
+                        timestampMs = seg.endMs,
+                        isPartial = seg.isPartial,
+                        matchedTriggers = mergedTriggers
+                    )
                     val updatedList = if (existingIdx >= 0) {
                         cur.transcriptEntries.toMutableList().apply { set(existingIdx, uiItem) }
                     } else {
@@ -752,6 +890,38 @@ class ShieldOrchestrator(private val appContext: Context) {
                 }
             }
         }
+    }
+
+    private fun mergeRollingUtteranceText(existing: String, incomingWindow: String): String {
+        val oldWords = existing.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val newWords = incomingWindow.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (oldWords.isEmpty()) return incomingWindow.trim()
+        if (newWords.isEmpty()) return existing.trim()
+
+        // If the rolling ASR window still starts with the first words of the current paragraph, update inline cleanly
+        if (newWords.size >= 2 && oldWords.size >= 2 &&
+            oldWords[0].equals(newWords[0], ignoreCase = true) &&
+            oldWords[1].equals(newWords[1], ignoreCase = true)
+        ) {
+            return newWords.joinToString(" ")
+        }
+
+        // Otherwise splice suffix/prefix overlap so continuous >4s speech never drops earlier words
+        val maxOverlap = minOf(oldWords.size, newWords.size)
+        for (k in maxOverlap downTo 2) {
+            var match = true
+            for (i in 0 until k) {
+                if (!oldWords[oldWords.size - k + i].equals(newWords[i], ignoreCase = true)) {
+                    match = false
+                    break
+                }
+            }
+            if (match) {
+                val head = oldWords.subList(0, oldWords.size - k)
+                return (head + newWords).joinToString(" ")
+            }
+        }
+        return if (newWords.size >= oldWords.size) newWords.joinToString(" ") else oldWords.joinToString(" ")
     }
 
     private suspend fun stopInternal(clearTranscripts: Boolean, resetDetector: Boolean = true) {

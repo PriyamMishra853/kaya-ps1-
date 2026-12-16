@@ -40,6 +40,7 @@ data class ShieldUiState(
     val oneLineReason: String = "Ready — tap Live Call Shield during calls or test Demo mode.",
     val matchedTriggers: List<String> = emptyList(),
     val transcriptEntries: List<TranscriptUiItem> = emptyList(),
+    val uploadedAudioName: String? = null,
     // Live audio, pitch/frequency bands & Dead-Mic watchdog diagnostics
     val vadSpeechProb: Float = 0f,
     val acousticStress: Float = 0f,

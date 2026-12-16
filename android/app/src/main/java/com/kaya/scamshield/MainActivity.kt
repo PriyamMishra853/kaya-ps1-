@@ -63,6 +63,14 @@ class MainActivity : ComponentActivity() {
                 orchestrator.refreshPermissions()
             }
 
+            val audioFilePickerLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    orchestrator.startUploadedAudio(uri)
+                }
+            }
+
             val contactPickerLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult()
             ) { result ->
@@ -154,6 +162,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onStartDemo = {
                             CallShieldForegroundService.startDemo(this, state.selectedScenarioId)
+                        },
+                        onUploadAudio = {
+                            audioFilePickerLauncher.launch(arrayOf("audio/*"))
                         },
                         onSimulateCallerTurn = { text ->
                             orchestrator.simulateCallerTurn(text)

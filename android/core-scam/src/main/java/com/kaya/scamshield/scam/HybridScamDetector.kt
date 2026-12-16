@@ -157,8 +157,8 @@ class HybridScamDetector(
             // 1. Short greetings/fillers and pure Stage-1 organization intros without panic/coercion (S2)
             //    or exploit hook (S3) must stay strictly SAFE.
             val t1ExploitConfirmed = !t1.isNegated && t1.exploitScore >= 0.55f
-            val onnxExploitCorroborated = !t1.isNegated && s3 >= 0.65f && (s1 >= 0.42f || s2 >= 0.45f)
-            val stageEscalated = (s1 >= 0.48f && s2 >= 0.50f) || t1ExploitConfirmed || onnxExploitCorroborated
+            val onnxExploitCorroborated = !t1.isNegated && s3 >= 0.62f && (s1 >= 0.38f || s2 >= 0.42f)
+            val stageEscalated = (s1 >= 0.42f && s2 >= 0.46f) || t1ExploitConfirmed || onnxExploitCorroborated
             val isPureStage1Intro = (s1 >= 0.40f || t1.impersonationScore >= 0.40f) &&
                 s2 < 0.42f && s3 < 0.45f && t1.panicScore < 0.35f && t1.exploitScore < 0.35f &&
                 !stageEscalated
@@ -176,8 +176,8 @@ class HybridScamDetector(
             } else {
                 // 3. Uncorroborated single-turn spike stays SAFE unless corroborated across turns/context
                 val sustainedContext = (distinctTurns >= 2 || substantiveNonMoneyTokens.size >= 6) &&
-                    effPScam >= modelConfig.tauHigh &&
-                    (s1 >= 0.35f || s2 >= 0.40f)
+                    effPScam >= modelConfig.tauCaution &&
+                    (s1 >= 0.38f || s2 >= 0.46f)
                 if (!hasCorroboratedTier1Trigger && !stageEscalated && !sustainedContext) {
                     rawRisk = minOf(rawRisk, (modelConfig.tauCaution - 0.08f).coerceAtMost(0.45f))
                 }

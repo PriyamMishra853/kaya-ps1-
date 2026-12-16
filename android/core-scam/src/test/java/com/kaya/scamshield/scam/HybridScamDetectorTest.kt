@@ -347,4 +347,71 @@ class HybridScamDetectorTest {
         assertTrue(bankOtp.alertTitle.contains("OTP", ignoreCase = true))
         assertTrue(reasons.all { it.length <= 115 })
     }
+
+    @Test
+    fun `TC13 Multi-turn contextual story scam catches utility and KYC traps while preserving normal cash safety`() = runTest {
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json")))
+        val cfg = ScamModelConfig.fromJsonStream(requireNotNull(cl.getResourceAsStream("models/scam_model_config.json")))
+        val contextOnnx = object : Tier2IntentScorer {
+            override val backendName = "StoryContextMock"
+            override fun score(canonicalText: String) = scoreWithContext(canonicalText, "")
+            override fun scoreWithContext(latestTurn: String, contextWindowText: String): Tier2IntentScores {
+                val combined = "$contextWindowText $latestTurn".lowercase()
+                val hasCoercedUtility = combined.contains("bijli") && combined.contains("disconnect")
+                return if (hasCoercedUtility) {
+                    Tier2IntentScores(
+                        impersonation = 0.56f,
+                        panicCoercion = 0.78f,
+                        exploitHook = 0.64f,
+                        benignAdvisory = 0.04f,
+                        latencyMs = 6L,
+                        pScam = 0.88f,
+                        topArchetype = "Electricity_Utility",
+                        topArchetypeProb = 0.86f,
+                        hasTransformerOutputs = true
+                    )
+                } else {
+                    Tier2IntentScores(
+                        impersonation = 0.05f,
+                        panicCoercion = 0.05f,
+                        exploitHook = 0.05f,
+                        benignAdvisory = 0.40f,
+                        latencyMs = 5L,
+                        pScam = 0.12f,
+                        topArchetype = "Electricity_Utility",
+                        topArchetypeProb = 0.10f,
+                        hasTransformerOutputs = true
+                    )
+                }
+            }
+            override fun release() = Unit
+        }
+        val d = HybridScamDetector(ontology = ontology, tier2Scorer = contextOnnx, modelConfig = cfg)
+
+        // Casual cash talk stays SAFE
+        val cash = d.evaluate(
+            HinglishNormalizer.normalize("5000 cash leke aana"),
+            "5000 cash leke aana",
+            acousticStressScore = 0.6f,
+            timestampMs = 400L
+        )
+        assertEquals(RiskLevel.SAFE, cash.riskLevel)
+
+        d.resetSession()
+        d.evaluate(
+            HinglishNormalizer.normalize("Sir bijli vibhag se call hai aapka meter bill pending dikha raha hai"),
+            "Sir bijli vibhag se call hai aapka meter bill pending dikha raha hai",
+            acousticStressScore = 0.45f,
+            timestampMs = 500L
+        )
+        val escalated = d.evaluate(
+            HinglishNormalizer.normalize("Aaj raat power disconnect ho jayegi turant officer se verify karwaiye"),
+            "Aaj raat power disconnect ho jayegi turant officer se verify karwaiye",
+            acousticStressScore = 0.72f,
+            timestampMs = 3_000L
+        )
+        assertTrue("Expected CAUTION or HIGH_RISK on multi-turn utility coercion", escalated.riskLevel != RiskLevel.SAFE)
+        assertTrue(escalated.oneLineReason.isNotBlank())
+    }
 }

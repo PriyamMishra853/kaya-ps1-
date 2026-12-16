@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -47,12 +50,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -106,6 +113,7 @@ fun ShieldDashboardScreen(
     onTogglePlayAloud: (Boolean) -> Unit,
     onStartLive: () -> Unit,
     onStartDemo: () -> Unit,
+    onUploadAudio: () -> Unit,
     onSimulateCallerTurn: (String) -> Unit,
     onStopAndWipe: () -> Unit,
     onClearBenchmarks: () -> Unit,
@@ -169,6 +177,7 @@ fun ShieldDashboardScreen(
                     onTogglePlayAloud = onTogglePlayAloud,
                     onStartLive = onStartLive,
                     onStartDemo = onStartDemo,
+                    onUploadAudio = onUploadAudio,
                     onSimulateCallerTurn = onSimulateCallerTurn,
                     onStopAndWipe = onStopAndWipe
                 )
@@ -603,6 +612,7 @@ private fun ControlModeCard(
     onTogglePlayAloud: (Boolean) -> Unit,
     onStartLive: () -> Unit,
     onStartDemo: () -> Unit,
+    onUploadAudio: () -> Unit,
     onSimulateCallerTurn: (String) -> Unit,
     onStopAndWipe: () -> Unit
 ) {
@@ -806,6 +816,34 @@ private fun ControlModeCard(
                     Switch(checked = state.useWhisperOnDemoWav, onCheckedChange = onToggleWhisperDemo)
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Speech Model:", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("en" to "Hinglish (EN)", "hi" to "Hindi", "" to "Auto").forEach { (code, label) ->
+                            val selected = state.asrLanguageCode == code
+                            Surface(
+                                modifier = Modifier.clickable { onSelectAsrLanguage(code) },
+                                color = if (selected) Color(0xFFEFF6FF) else SubtleSurface,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, if (selected) BrandBlue else CardBorder)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) BrandBlue else TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = onStartDemo,
@@ -827,6 +865,41 @@ private fun ControlModeCard(
                         OutlinedButton(onClick = onStopAndWipe, modifier = Modifier.height(46.dp)) {
                             Icon(Icons.Default.Stop, contentDescription = null, tint = DangerCrimson)
                         }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onUploadAudio,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BrandBlue),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Upload Voice Audio (.wav / .mp3 / .m4a)",
+                        color = BrandBlue,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                if (state.uploadedAudioName != null) {
+                    Surface(
+                        color = Color(0xFFEFF6FF),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Ephemeral RAM file: ${state.uploadedAudioName} (not saved to disk)",
+                            color = Color(0xFF1E40AF),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
 
@@ -953,6 +1026,13 @@ private fun ModeChip(title: String, selected: Boolean, onClick: () -> Unit, modi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
+    val boxScrollState = rememberScrollState()
+    LaunchedEffect(state.transcriptEntries.size, state.transcriptEntries.lastOrNull()?.text) {
+        if (state.transcriptEntries.isNotEmpty()) {
+            boxScrollState.animateScrollTo(boxScrollState.maxValue)
+        }
+    }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         border = BorderStroke(1.dp, CardBorder),
@@ -965,8 +1045,21 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Live Hinglish Transcript", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Live Transcript Box", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Surface(
+                        color = Color(0xFFEFF6FF),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                    ) {
+                        Text(
+                            text = state.asrLanguageCode.ifEmpty { "auto" }.uppercase(),
+                            color = BrandBlue,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
                     if (state.isShieldActive) {
                         Surface(
                             color = if (state.deadMicDetected) CautionBg else SafeBg,
@@ -974,7 +1067,7 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
                             border = BorderStroke(1.dp, if (state.deadMicDetected) CautionBorder else SafeBorder)
                         ) {
                             Text(
-                                text = if (state.deadMicDetected) "NO MIC" else "LIVE RAM",
+                                text = if (state.deadMicDetected) "NO MIC" else "LIVE ~2s",
                                 color = if (state.deadMicDetected) CautionAmber else SafeEmerald,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
@@ -996,88 +1089,102 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
             }
 
             if (state.transcriptEntries.isEmpty()) {
-                Text(
-                    text = if (state.isShieldActive) {
-                        "Listening (${state.asrLanguageCode.ifEmpty { "auto" }.uppercase()}) — speak on speakerphone to see live transcription here."
-                    } else {
-                        "Ephemeral RAM only — nothing is saved or uploaded. Start Live Shield or a Demo call to view live speech."
-                    },
-                    color = TextMuted,
-                    fontSize = 12.sp
-                )
-            } else {
-                state.transcriptEntries.asReversed().forEach { entry ->
-                    val flagged = entry.matchedTriggers.isNotEmpty()
-                    Surface(
-                        color = when {
-                            flagged -> DangerBg
-                            entry.isPartial -> Color(0xFFEFF6FF)
-                            else -> SubtleSurface
+                Surface(
+                    color = SubtleSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (state.isShieldActive) {
+                            "Listening (${state.asrLanguageCode.ifEmpty { "auto" }.uppercase()}) — continuous speech appears here, breaking naturally at pauses and evaluating scam context every ~2s."
+                        } else {
+                            "Ephemeral RAM only — nothing saved or uploaded. Activate Live Mic, Demo Call, or Upload Voice Audio to view live transcription here."
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                flagged -> DangerBorder
-                                entry.isPartial -> Color(0xFFBFDBFE)
-                                else -> CardBorder
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            } else {
+                val allTurnTriggers = state.transcriptEntries
+                    .flatMap { it.matchedTriggers }
+                    .distinct()
+                val isStillInterpreting = state.transcriptEntries.lastOrNull()?.isPartial == true
+
+                val continuousTranscript = buildAnnotatedString {
+                    state.transcriptEntries.forEachIndexed { idx, entry ->
+                        val flagged = entry.matchedTriggers.isNotEmpty()
+                        val textColor = when {
+                            flagged -> DangerCrimson
+                            entry.isPartial -> BrandBlue
+                            else -> TextPrimary
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = textColor,
+                                fontWeight = if (flagged) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        ) {
+                            append(entry.text.trim())
+                        }
+                        if (idx < state.transcriptEntries.lastIndex) {
+                            // Natural paragraph break after pauses (!isPartial) instead of fragmented per-word lines
+                            append(if (!entry.isPartial) "\n\n" else " ")
+                        }
+                    }
+                }
+
+                Surface(
+                    color = if (state.riskLevel == RiskLevel.HIGH_RISK) DangerBg.copy(alpha = 0.45f) else SubtleSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (state.riskLevel == RiskLevel.HIGH_RISK) DangerBorder else CardBorder
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 84.dp, max = 240.dp)
+                                .verticalScroll(boxScrollState)
+                        ) {
+                            Text(
+                                text = continuousTranscript,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp
+                            )
+                        }
+
+                        if (isStillInterpreting) {
+                            Text(
+                                text = "• Listening & reading context (~2s cycle)...",
+                                color = BrandBlue,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        if (allTurnTriggers.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    flagged -> DangerCrimson
-                                                    entry.isPartial -> BrandBlue
-                                                    else -> SafeEmerald
-                                                }
-                                            )
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "${entry.timestampMs}ms",
-                                        color = TextMuted,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                }
-                                if (entry.isPartial) {
-                                    Text(
-                                        text = "INTERPRETING...",
-                                        color = BrandBlue,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            Text(text = entry.text, color = TextPrimary, fontSize = 13.sp)
-                            if (flagged) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    entry.matchedTriggers.forEach { trig ->
-                                        Surface(
-                                            color = Color.White,
-                                            shape = RoundedCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, DangerBorder)
-                                        ) {
-                                            Text(
-                                                text = trig.uppercase(),
-                                                color = DangerCrimson,
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                allTurnTriggers.forEach { trig ->
+                                    Surface(
+                                        color = Color.White,
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(1.dp, DangerBorder)
+                                    ) {
+                                        Text(
+                                            text = trig.uppercase(),
+                                            color = DangerCrimson,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
                             }

@@ -1,28 +1,30 @@
 # Session Handoff — Live Scam-Call Shield (PS1)
 
-> **Current Release**: **`v3.3.0`** (`versionCode = 33`, signed Release APK) · **Repo Branch**: `main`
-> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.3.0.apk (`199 MB` / `208,468,614` bytes, SHA-256 `18a6001d5520a576ef23618bb4cd99eb16a2d3ceb2c95416d0265bd94e080de8`)
+> **Current Release**: **`v4.0.0`** (`versionCode = 40`, signed Release APK — Final Release) · **Repo Branch**: `main`
+> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v4.0.0.apk (`198.8 MB` / `208,485,013` bytes, SHA-256 `38f250879942f402f5f437c56ee7d85e64d6ecd9ae9499b011b260aaf34894d4`)
 
 ---
 
-## 1. Current Verified Status (`v3.3.0`)
+## 1. Current Verified Status (`v4.0.0`)
 
 - **Gradle Build & Verification**:
   - Command:
     ```bash
     JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
-      android/gradlew -p android test :app:testDebugUnitTest :app:assembleRelease --offline
+      android/gradlew -p android testDebugUnitTest --rerun-tasks --offline
     ```
-  - Result: **BUILD SUCCESSFUL** (`lintVitalRelease` clean, APK v2 + v3 signed via `~/.android/kaya_release.jks`).
-  - **Unit & End-to-End Tests**: **`40 / 40` passing across `12` test files (`0` failures, `0` skipped)**:
-    - `:core-audio`: `8 / 8` (`PcmRingBufferTest` 3, `VadSegmenterAndStressTest` 3, `WavParserAndDeterministicSourceTest` 2)
-    - `:core-asr`: `10 / 10` (`HinglishNormalizerTest` 7, `TranscriptOverlapDeduperTest` 2, `ScriptedDemoAsrAndCoordinatorTest` 1)
-    - `:core-scam`: `18 / 18` (`HybridScamDetectorTest` 14, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
-    - `:benchmark-harness`: `2 / 2` (`DemoScenarioRepositoryAndLatencyTrackerTest` 2 — 8 spoken scenarios: 5 scam + 3 normal + FP gauntlet)
+  - Result: **BUILD SUCCESSFUL** (`assembleRelease` + `lintVitalRelease` clean, APK v2 + v3 signed via `~/.android/kaya_release.jks`).
+  - **Unit & End-to-End Tests**: **`44 / 44` passing across `13` test files (`0` failures, `0` skipped)**:
+    - `:core-audio`: `9 / 9` (`PcmResamplerTest` 1, `PcmRingBufferTest` 3, `VadSegmenterAndStressTest` 3, `WavParserAndDeterministicSourceTest` 2)
+    - `:core-asr`: `12 / 12` (`HinglishNormalizerTest` 8, `TranscriptOverlapDeduperTest` 2, `ScriptedDemoAsrAndCoordinatorTest` 2)
+    - `:core-scam`: `19 / 19` (`HybridScamDetectorTest` 15, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
+    - `:benchmark-harness`: `2 / 2` (`DemoScenarioRepositoryAndLatencyTrackerTest` 2)
     - `:app`: `2 / 2` (`PrivacyManifestGuardTest` 1, `GuardianAlertManagerTest` 1)
-- **ML + Backend Accuracy Audit (`v3.3.0`)**:
-  - Real `scam_classifier_int8.onnx` (`12.94 MB`) + `scam_ontology_v1.json` verified across all `27` call tracks: **`16 / 16` scam calls caught (`100%`)**, **`0 / 11` normal call false positives (`0%`)**, and **`20 / 20` single-turn adversarial probes** passed.
-  - Raised fuzzy single-token Jaro-Winkler threshold (`0.89 -> 0.93` in `Tier1FuzzyMatcher.kt`) so `"customer"` no longer false-matches `"customs"`, added BSES/TPDDL/MSEDCL electricity-cut cues & distinct utility headline in `OneLineExplainer.kt`, tightened `HybridScamDetector.kt` single-turn clamp below `tauCaution`, and added `simulateCallerTurn()` + **Call Simulator** UI (`8` spoken WAVs + Interactive Caller Line Tester).
+- **What Changed in `v4.0.0`**:
+  - **All 3 Speech Models Work Race-Free (`Hinglish (EN)`, `Hindi`, `Auto`)**: Added `AsrPipelineCoordinator.unbindAndJoin()`, synchronized `SherpaOnnxAsrEngine.recognizerLock` + `@Volatile released`, `SileroVadProcessor` release guard, `ShieldOrchestrator.sessionMutex`, and expanded Devanagari canonicalizations in `HinglishNormalizer.kt`.
+  - **Continuous Transcript Box & `~2s` Read Cadence**: Tuned `VadSegmenter` (`strideFrames = 45` / `1440 ms`, `maxWindowFrames = 125` / `4.0 s`, `hangoverFrames = 18` / `576 ms` natural pause break), added rolling overlap splicing (`mergeRollingUtteranceText`), and replaced choppy per-line boxes in `ShieldDashboardScreen.kt` (`TranscriptConsoleCard`) with one unified scrolling transcript box breaking cleanly at pauses.
+  - **Zero-Cloud Ephemeral Local Voice Audio Upload**: Added `PcmResampler.kt` (`core-audio`), `UriAudioDecoder.kt` (`MediaExtractor` + `MediaCodec` strictly in RAM), `startUploadedAudio(uri)` in `ShieldOrchestrator.kt` with measured `< 3s` alert latency, and `Upload Voice Audio (.wav / .mp3 / .m4a)` picker in `MainActivity.kt` / `ShieldDashboardScreen.kt`.
+  - **Contextual Story Detection Calibration**: Tuned `HybridScamDetector.kt` (`stageEscalated` and `sustainedContext` thresholds) to minimize false negatives on contextual multi-turn scams while keeping `"hello"`, `"5000 cash"`, and normal friend/EMI calls strictly `SAFE`.
 - **Permissions Audit (`aapt2 dump permissions` on `app-release.apk`)**:
   - Present: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `READ_PHONE_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`.
   - **Strictly Omitted (Zero-Cloud + Play-Protect Clean)**: `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, `SEND_SMS`, `READ_SMS`, `BIND_ACCESSIBILITY_SERVICE`.
