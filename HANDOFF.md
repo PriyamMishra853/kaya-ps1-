@@ -6,29 +6,32 @@
 
 ## Current State
 
-- **Last Completed Phases**: **Phase 0**, **Phase 1**, **Phase 2**, and **Phase 3** — **COMPLETED & VERIFIED**
-- **Next Phase to Execute**: **Phase 4 (Hour 9–11) — Intervention Overlay UI, Latency HUD & Zero-Internet Hardening**
+- **Last Completed Phases**: **Phase 0**, **Phase 1**, **Phase 2**, **Phase 3**, and **Phase 4** — **COMPLETED & VERIFIED**
+- **Next Phase to Execute**: **Phase 5 (Hour 11–12) — Full Test Matrix, Latency Recording & Demo Rehearsal**
 - **Build & Test Status**:
-  - `./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**
-  - **Total Unit Tests Passing**: **24 / 24** (`:core-audio`: 7/7, `:core-asr`: 7/7, `:core-scam`: 10/10)
-  - `aapt2 dump permissions android/app/build/outputs/apk/debug/app-debug.apk` → Confirmed **no `INTERNET` or `ACCESS_NETWORK_STATE` permission**.
+  - `./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :benchmark-harness:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**
+  - **Total Unit Tests Passing**: **25 / 25** (`:core-audio`: 7/7, `:core-asr`: 7/7, `:core-scam`: 10/10, `:benchmark-harness`: 1/1 end-to-end 6-scenario integration)
+  - `android/app/build/outputs/apk/debug/app-debug.apk` → **190M**
+  - `aapt2 dump permissions` → Confirmed **no `INTERNET` or `ACCESS_NETWORK_STATE` permission**.
 
 ---
 
-## Completed Deliverables (Phase 3)
+## Completed Deliverables (Phase 4)
 
-### Hybrid Scam Engine, State Machine & One-Line Explainer (`android/core-scam/` + `tools/scam-model-trainer/`)
-- `android/app/src/main/assets/rules/scam_ontology_v1.json` — Weighted Indian fraud ontology covering `impersonation` (SBI/HDFC/ICICI/RBI/TRAI/CBI/NCB/FedEx/Customs), `panic_coercion` (account block, digital arrest, arrest warrant, drugs, secrecy), `exploit_hook` (OTP, UPI PIN, CVV, AnyDesk, TeamViewer, QuickSupport, safe account), and `benign_advisory` damping entries.
-- `tools/scam-model-trainer/train_and_export_onnx.py` — Pure-Python trainer & ONNX IR v7/Opset 13 exporter (`47/47` exact multi-label match) producing:
-  - `android/app/src/main/assets/models/scam_intent_v1.onnx` (`16 KiB` `Gemm + Sigmoid` ONNX graph)
-  - `android/app/src/main/assets/rules/scam_intent_weights_v1.json` (`38 KiB` calibrated weights for JVM tests & fallback)
-- `SimpleJsonParser.kt` & `ScamOntologyLoader.kt` — Zero-dependency JSON loader compatible with Android & pure JVM tests.
-- `Tier1FuzzyMatcher.kt` — Exact + Jaro-Winkler fuzzy matcher (`< 10 ms`) with defensive OTP advisory guards (`"bank kabhi bhi OTP nahi maangta"`) and doorstep delivery guards.
-- `HinglishFeatureVectorizer.kt` & `Tier2IntentScorer.kt` — Deterministic 1024-dim FNV-1a hashed word/bigram/char-4gram L2 vectorizer + `OnnxTier2Scorer` (`onnxruntime-android`) & `CalibratedWeightsTier2Scorer`.
-- `TacticStateMachine.kt` — `45 s` / 8-turn rolling context window with exponential time decay tracking `S0_NEUTRAL` → `S1_IMPERSONATION` → `S2_PANIC_COERCION` → `S3_EXPLOIT_HOOK`.
-- `OneLineExplainer.kt` — Grounded slot-filled 1-line reason synthesizer (`<= 115 chars`, zero hallucination).
-- `HybridScamDetector.kt` — Fuses Tier 1 + Tier 2 + Escalation Convergence + bounded Acoustic Stress (`0.0..0.12`) + Benign Damping.
-- Unit tests: `Tier1FuzzyMatcherTest.kt` (2 tests) & `HybridScamDetectorTest.kt` (8 tests covering TC1–TC7 + session reset & `< 150 ms` latency).
+### Benchmark & Telemetry Harness (`android/benchmark-harness/`)
+- `BenchmarkModels.kt` — `TriggerMarker`, `DemoScenario`, `LatencyMeasurement` (`withinSla = latencyMs < 3000L`).
+- `DemoScenarioRepository.kt` — Parses `assets/demo_audio/demo_scenarios.json` into 6 demo tracks cleanly across Android & JVM tests.
+- `LatencyTracker.kt` — Monotonic nanosecond stopwatch tracking `t_trigger_spoken -> t_alert_rendered`.
+- `DemoScenarioRepositoryAndLatencyTrackerTest.kt` — End-to-end 6-scenario pipeline integration test across `:core-audio` → `:core-asr` → `:core-scam` → `:benchmark-harness`.
+
+### Foreground Service, Overlay & Compose Dashboard (`android/app/`)
+- `ShieldUiState.kt` — Immutable UI state (`ShieldOperatingMode`, `TranscriptUiItem`, `PrivacyAuditReport`).
+- `ZeroCloudAuditor.kt` — Runtime permission & local model verification badge (`0 NET PERMS`, `4/4` assets verified).
+- `WavAudioPlayer.kt` — Optional `AudioTrack` speaker playback for deterministic stage demos.
+- `ScamAlertOverlayManager.kt` — `SYSTEM_ALERT_WINDOW` floating top warning banner with 1-line explanation + `ms` latency pill + `VibrationEffect` + `ToneGenerator`, with automatic fallback to `NotificationCompat` High-Priority Heads-Up notification.
+- `ShieldOrchestrator.kt` — Binds `LiveMicAudioSource` / `DeterministicWavAudioSource` → `VadSegmenter` (`SileroVadProcessor`) → `AsrPipelineCoordinator` (`SherpaOnnxAsrEngine` / `ScriptedDemoAsrEngine`) → `HybridScamDetector` (`OnnxTier2Scorer`) → `LatencyTracker` + zero-retention memory wipe.
+- `CallShieldForegroundService.kt` — Sticky `FOREGROUND_SERVICE_TYPE_MICROPHONE` service + `PowerManager.OnThermalStatusChangedListener` (API 29+).
+- `ShieldDashboardScreen.kt` & `MainActivity.kt` — Jetpack Compose HUD with 3-stage Tactic Escalation stepper, 1-line explanation card, 6 one-tap demo scenarios, live VAD/stress meters, ephemeral transcript console, and SLA latency benchmark table.
 
 ---
 
@@ -40,23 +43,15 @@
   ```bash
   export JAVA_HOME=/opt/homebrew/Cellar/openjdk@17/17.0.21.0.2/libexec/openjdk.jdk/Contents/Home
   export GRADLE_USER_HOME=/tmp/gradle-home
-  cd android && ./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :app:assembleDebug
+  cd android && ./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :benchmark-harness:testDebugUnitTest :app:assembleDebug
   ```
 
 ---
 
-## Exact Next Step (Phase 4 Resume Pointer)
+## Exact Next Step (Phase 5 Resume Pointer)
 
-Start **Phase 4 (Hour 9–11) — Intervention Overlay UI, Latency HUD & Zero-Internet Hardening** in `android/benchmark-harness/` and `android/app/`:
-1. Implement `android/benchmark-harness/`:
-   - `DemoScenarioRepository.kt` (parses `assets/demo_audio/demo_scenarios.json` into `DemoScenario` list)
-   - `LatencyTracker.kt` (captures monotonic `triggerSpokenAtNanos` → `alertRenderedAtNanos` and computes `latencyMs` & `< 3000 ms` SLA status).
-2. Implement `android/app/` Service & Engine Orchestration:
-   - `ShieldOrchestrator.kt` — Wires `AudioFrameSource` (`LiveMicAudioSource` or `DeterministicWavAudioSource`) → `VadSegmenter` (`SileroVadProcessor` with `EnergyZcrVadProcessor` fallback) → `AsrPipelineCoordinator` (`SherpaOnnxAsrEngine` with `ScriptedDemoAsrEngine` demo option) → `HybridScamDetector` (`OnnxTier2Scorer` with `CalibratedWeightsTier2Scorer` fallback) → `StateFlow<ShieldUiState>`.
-   - `CallShieldForegroundService.kt` — Sticky `FOREGROUND_SERVICE_TYPE_MICROPHONE` service + `PowerManager.OnThermalStatusChangedListener` (API 29+) + `TelephonyCallback`/`PhoneStateListener` auto-wipe on `CALL_STATE_IDLE`.
-   - `ScamAlertOverlayManager.kt` — `SYSTEM_ALERT_WINDOW` Compose/View top warning banner + `NotificationCompat` High-Priority Heads-Up fallback + distinct `VibrationEffect` haptic alert.
-3. Build Jetpack Compose UI (`MainActivity.kt` / `ShieldDashboardScreen.kt`):
-   - Live Shield toggle + Mode switcher (**Live Speakerphone Mode** vs **Deterministic Stage Demo Mode** with all 6 scenarios).
-   - Live Hinglish transcript feed with highlighted trigger chips, 3-stage Tactic Escalation indicator, acoustic stress bar, 1-line warning banner, and live `ms` Latency Stopwatch HUD.
-   - Zero-Cloud Privacy Verification badge (runtime manifest/permission check proving `INTERNET` is absent).
-4. Verify full multi-module unit tests + `:app:assembleDebug` + `aapt2 dump permissions`, update `docs/PLAN.md` + `HANDOFF.md`, and commit & push.
+Execute **Phase 5 (Hour 11–12) — Final Verification, Documentation & Demo Readiness**:
+1. Clean up the minor `FLAG_SHOW_WHEN_LOCKED` deprecation warning in `ScamAlertOverlayManager.kt` (keep zero compiler warnings across all modules).
+2. Add a root `README.md` (clean professional repo overview, architecture diagram, build/test instructions, privacy guarantee proof) and `docs/DEMO_SCRIPT.md` (exact 3-minute hackathon judge demo choreography + fallback runbook).
+3. Run a full clean verification pass across all unit tests (`:core-audio`, `:core-asr`, `:core-scam`, `:benchmark-harness`, `:app:testDebugUnitTest` if any), check connected `adb devices` (and install/smoke-test `app-debug.apk` if a device/emulator is attached), and verify `aapt2 dump permissions`.
+4. Mark Phase 5 `[x] DONE` in `docs/PLAN.md`, finalize `HANDOFF.md`, and commit & push to `origin/main`.
