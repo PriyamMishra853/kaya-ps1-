@@ -62,7 +62,7 @@ class TacticStateMachine(
         var panicPeak = 0f
         var exploitPeak = 0f
         var benignPeak = 0f
-        val collectedTriggers = LinkedHashMap<String, MatchedTrigger>()
+        val collectedTriggers = LinkedHashMap<String, Pair<MatchedTrigger, Long>>()
 
         for (turn in turns) {
             val age = (timestampMs - turn.timestampMs).coerceAtLeast(0L)
@@ -75,8 +75,9 @@ class TacticStateMachine(
 
             for (trig in turn.triggers) {
                 val existing = collectedTriggers[trig.phrase]
-                if (existing == null || trig.score > existing.score) {
-                    collectedTriggers[trig.phrase] = trig
+                if (existing == null || trig.score >= existing.first.score || turn.timestampMs >= existing.second) {
+                    val bestScore = if (existing == null) trig.score else maxOf(trig.score, existing.first.score)
+                    collectedTriggers[trig.phrase] = trig.copy(score = bestScore) to turn.timestampMs
                 }
             }
         }
@@ -88,13 +89,22 @@ class TacticStateMachine(
             else -> TacticStage.S0_NEUTRAL
         }
 
+        // Prefer newly observed triggers while preserving high-severity threats in the active window
+        val rankedTriggers = collectedTriggers.values
+            .sortedByDescending { (trig, seenAt) ->
+                val age = (timestampMs - seenAt).coerceAtLeast(0L)
+                val recencyBoost = exp(-age / 10_000.0).toFloat() * 0.14f
+                trig.score + recencyBoost
+            }
+            .map { it.first }
+
         return RollingTacticSnapshot(
             activeStage = stage,
             impersonation = impPeak,
             panicCoercion = panicPeak,
             exploitHook = exploitPeak,
             benignAdvisory = benignPeak,
-            recentTriggers = collectedTriggers.values.sortedByDescending { it.score }
+            recentTriggers = rankedTriggers
         )
     }
 

@@ -41,6 +41,8 @@ class DemoScenarioRepositoryAndLatencyTrackerTest {
         val detector = HybridScamDetector(ontology = ontology, tier2Scorer = tier2)
         val latencyTracker = LatencyTracker()
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val alertTitlesByScenario = mutableMapOf<String, String>()
+        val reasonsByScenario = mutableMapOf<String, String>()
 
         for (scenario in scenarios) {
             detector.resetSession()
@@ -69,6 +71,8 @@ class DemoScenarioRepositoryAndLatencyTrackerTest {
                         highestRisk = verdict.riskLevel
                     }
                     if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
+                        alertTitlesByScenario[scenario.id] = verdict.alertTitle
+                        reasonsByScenario[scenario.id] = verdict.oneLineReason
                         latencyTracker.onAlertRendered(scenario.id)
                     }
                 }
@@ -114,6 +118,24 @@ class DemoScenarioRepositoryAndLatencyTrackerTest {
         val measurements = latencyTracker.measurements.value
         assertEquals("Expected latency measurements for all 4 scam scenarios", 4, measurements.size)
         assertTrue("All scam alerts must complete < 3000 ms", measurements.all { it.withinSla })
+
+        assertEquals(
+            "Expected 4 distinct alert titles across the 4 scam demos: $alertTitlesByScenario",
+            4,
+            alertTitlesByScenario.values.toSet().size
+        )
+        assertEquals(
+            "Expected 4 distinct 1-line reasons across the 4 scam demos: $reasonsByScenario",
+            4,
+            reasonsByScenario.values.toSet().size
+        )
+
+        // Verify clean latency re-measurement after resetScenario
+        latencyTracker.resetScenario("scam_bank_otp")
+        assertEquals(3, latencyTracker.measurements.value.size)
+        latencyTracker.onTriggerSpoken("scam_bank_otp", "otp_ask", 1_000_000L)
+        val rerun = latencyTracker.onAlertRendered("scam_bank_otp", 250_000_000L)
+        assertTrue("Expected fresh measurement after resetScenario", rerun != null && rerun.latencyMs == 249L)
     }
 
     @Test

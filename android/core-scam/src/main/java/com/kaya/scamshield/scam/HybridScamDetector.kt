@@ -41,7 +41,9 @@ class HybridScamDetector(
                 matchedTriggers = emptyList(),
                 tier1LatencyMs = 0L,
                 tier2LatencyMs = 0L,
-                evaluatedAtNanos = nanoClock()
+                evaluatedAtNanos = nanoClock(),
+                alertTitle = "SHIELD ACTIVE — SAFE",
+                currentTurnTriggers = emptyList()
             )
         }
 
@@ -78,8 +80,16 @@ class HybridScamDetector(
         }
 
         val t1 = tier1Matcher.match(clauseText)
+        val onnxTurnText = if (incomingTokens.size >= 4) {
+            cleaned
+        } else {
+            val recent = synchronized(rollingClauseTokens) {
+                rollingClauseTokens.takeLast(minOf(rollingClauseTokens.size, 14)).joinToString(" ")
+            }
+            recent.ifEmpty { cleaned }
+        }
         val t2 = tier2Scorer.scoreWithContext(
-            latestTurn = cleaned,
+            latestTurn = onnxTurnText,
             contextWindowText = contextWindow
         )
 
@@ -248,16 +258,32 @@ class HybridScamDetector(
             }
         }
 
+        val predictedArch = if (t2.topArchetypeProb >= 0.35f) t2.topArchetype else null
         val oneLineReason = OneLineExplainer.explain(
             riskLevel = riskLevel,
             snapshot = snapshot,
-            predictedArchetype = if (t2.topArchetypeProb >= 0.35f) t2.topArchetype else null
+            predictedArchetype = predictedArch
+        )
+        val alertTitle = OneLineExplainer.headline(
+            riskLevel = riskLevel,
+            snapshot = snapshot,
+            predictedArchetype = predictedArch,
+            reason = oneLineReason
         )
         val triggerLabels = snapshot.recentTriggers
             .filter { it.category != "BENIGN_ADVISORY" }
             .map { it.phrase }
             .distinct()
             .take(5)
+        val turnTriggerLabels = if (t1.isNegated) {
+            emptyList()
+        } else {
+            t1.matchedTriggers
+                .filter { it.category != "BENIGN_ADVISORY" }
+                .map { it.phrase }
+                .distinct()
+                .take(4)
+        }
 
         return ScamVerdict(
             riskLevel = riskLevel,
@@ -267,7 +293,9 @@ class HybridScamDetector(
             matchedTriggers = triggerLabels,
             tier1LatencyMs = t1.latencyMs,
             tier2LatencyMs = t2.latencyMs,
-            evaluatedAtNanos = nanoClock()
+            evaluatedAtNanos = nanoClock(),
+            alertTitle = alertTitle,
+            currentTurnTriggers = turnTriggerLabels
         )
     }
 

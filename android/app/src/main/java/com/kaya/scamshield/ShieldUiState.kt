@@ -36,6 +36,7 @@ data class ShieldUiState(
     val riskLevel: RiskLevel = RiskLevel.SAFE,
     val riskScore: Float = 0f,
     val activeStage: TacticStage = TacticStage.S0_NEUTRAL,
+    val alertTitle: String = "SHIELD READY",
     val oneLineReason: String = "Ready — tap Live Call Shield during calls or test Demo mode.",
     val matchedTriggers: List<String> = emptyList(),
     val transcriptEntries: List<TranscriptUiItem> = emptyList(),

@@ -312,4 +312,39 @@ class HybridScamDetectorTest {
         assertEquals(RiskLevel.SAFE, evalRaw("Account mein sufficient balance rakhein, no extra action is required", stress = 0.2f, tsMs = 4_000L).riskLevel)
         assertEquals(RiskLevel.SAFE, evalRaw("याद रखें HDFC बैंक कभी भी आपसे OTP ATM PIN या password नहीं मांगता", stress = 0.2f, tsMs = 8_000L).riskLevel)
     }
+
+    @Test
+    fun `TC12 Different scam categories raise distinct alertTitle and distinct oneLineReason`() = runTest {
+        // 1. Bank KYC + OTP
+        detector.resetSession()
+        evalRaw("Hello sir main SBI credit card department se bol raha hoon", stress = 0.2f, tsMs = 500L)
+        val bankUrgency = evalRaw("Aapka KYC expired hai aaj shaam account permanently block ho jayega", stress = 0.6f, tsMs = 3_000L)
+        val bankOtp = evalRaw("Block rokne ke liye abhi 6 digit OTP bataiye", stress = 0.7f, tsMs = 5_500L)
+        assertEquals(RiskLevel.HIGH_RISK, bankOtp.riskLevel)
+
+        // 2. Courier Drugs -> Cyber Police -> UPI deposit
+        detector.resetSession()
+        evalRaw("FedEx courier Mumbai se bol rahe hain parcel book hua hai", stress = 0.3f, tsMs = 500L)
+        val courierPolice = evalRaw("Customs ne parcel seize kiya illegal drugs MDMA nikla Mumbai Cyber Police transfer kar raha hoon", stress = 0.7f, tsMs = 4_000L)
+        val courierUpi = evalRaw("Arrest warrant issue ho raha hai phone mat rakhna UPI se security deposit bhejo", stress = 0.8f, tsMs = 7_000L)
+        assertEquals(RiskLevel.HIGH_RISK, courierPolice.riskLevel)
+        assertEquals(RiskLevel.HIGH_RISK, courierUpi.riskLevel)
+
+        // 3. Telecom SIM Block + AnyDesk Screen-Share
+        detector.resetSession()
+        evalRaw("Sir main TRAI telecom verification desk se bol raha hoon", stress = 0.3f, tsMs = 500L)
+        val anydeskVerdict = evalRaw("Number deactivate aur block hoga AnyDesk ya QuickSupport download karke code share karo", stress = 0.7f, tsMs = 3_500L)
+        assertEquals(RiskLevel.HIGH_RISK, anydeskVerdict.riskLevel)
+
+        // Verify all three scams have DISTINCT titles AND DISTINCT 1-line explanations <= 115 chars
+        val titles = setOf(bankOtp.alertTitle, courierUpi.alertTitle, anydeskVerdict.alertTitle)
+        val reasons = setOf(bankOtp.oneLineReason, courierUpi.oneLineReason, anydeskVerdict.oneLineReason)
+        assertEquals("Expected 3 distinct alert titles, got $titles", 3, titles.size)
+        assertEquals("Expected 3 distinct 1-line reasons, got $reasons", 3, reasons.size)
+        assertTrue(bankUrgency.oneLineReason != bankOtp.oneLineReason)
+        assertTrue(anydeskVerdict.alertTitle.contains("SCREEN-SHARE", ignoreCase = true))
+        assertTrue(courierUpi.alertTitle.contains("COURIER", ignoreCase = true))
+        assertTrue(bankOtp.alertTitle.contains("OTP", ignoreCase = true))
+        assertTrue(reasons.all { it.length <= 115 })
+    }
 }

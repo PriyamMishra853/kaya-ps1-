@@ -420,8 +420,8 @@ private fun RiskVerdictHeroCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = when {
-                            state.riskLevel == RiskLevel.HIGH_RISK -> "SCAM RISK DETECTED"
-                            state.riskLevel == RiskLevel.CAUTION -> "CAUTION — SUSPICIOUS"
+                            state.riskLevel == RiskLevel.HIGH_RISK -> state.alertTitle
+                            state.riskLevel == RiskLevel.CAUTION -> state.alertTitle
                             state.deadMicDetected -> "NO CALL AUDIO DETECTED"
                             state.isShieldActive -> "SHIELD ACTIVE — SAFE"
                             else -> "SHIELD READY"
@@ -429,7 +429,7 @@ private fun RiskVerdictHeroCard(
                         color = accentColor,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

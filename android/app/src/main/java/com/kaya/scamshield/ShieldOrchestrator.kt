@@ -310,9 +310,12 @@ class ShieldOrchestrator(private val appContext: Context) {
                     riskLevel = RiskLevel.SAFE,
                     riskScore = 0f,
                     activeStage = TacticStage.S0_NEUTRAL,
+                    alertTitle = "SHIELD ACTIVE — SAFE",
                     oneLineReason = "Listening on speakerphone — zero audio leaves device.",
                     matchedTriggers = emptyList(),
                     transcriptEntries = emptyList(),
+                    latestMeasurement = null,
+                    guardianStatusMessage = null,
                     deadMicDetected = false,
                     voiceEnergy = 0f,
                     lowBandEnergy = 0f,
@@ -339,7 +342,7 @@ class ShieldOrchestrator(private val appContext: Context) {
             val scenario = _uiState.value.scenarios.firstOrNull { it.id == scenarioId } ?: return@launch
             stopInternal(clearTranscripts = true)
             guardianManager.resetSessionCooldown()
-            latencyTracker.clearPendingForScenario(scenario.id)
+            latencyTracker.resetScenario(scenario.id)
 
             val detector = buildOrReuseDetector()
             detector.resetSession()
@@ -369,13 +372,18 @@ class ShieldOrchestrator(private val appContext: Context) {
                     latencyTracker.onTriggerSpoken(scenario.id, marker.id, nanos)
                 },
                 onCompleted = {
-                    _uiState.update {
-                        it.copy(
-                            isShieldActive = false,
-                            audioHealthDetail = "Completed: ${scenario.title}"
-                        )
+                    scope.launch {
+                        try {
+                            vadSegmenter.flushPending()
+                        } catch (_: Exception) {
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isShieldActive = false,
+                                audioHealthDetail = "Completed: ${scenario.title}"
+                            )
+                        }
                     }
-                    wavAudioPlayer.stop()
                 }
             )
             activeSource = wavSource
@@ -388,9 +396,13 @@ class ShieldOrchestrator(private val appContext: Context) {
                     riskLevel = RiskLevel.SAFE,
                     riskScore = 0f,
                     activeStage = TacticStage.S0_NEUTRAL,
+                    alertTitle = "SHIELD ACTIVE — SAFE",
                     oneLineReason = "Running demo: ${scenario.title}",
                     matchedTriggers = emptyList(),
                     transcriptEntries = emptyList(),
+                    latestMeasurement = null,
+                    allMeasurements = latencyTracker.measurements.value,
+                    guardianStatusMessage = null,
                     audioHealthDetail = "Streaming ${scenario.assetWavPath}",
                     asrHealthDetail = asr.health.value.modelName
                 )
@@ -421,9 +433,12 @@ class ShieldOrchestrator(private val appContext: Context) {
                     riskLevel = RiskLevel.SAFE,
                     riskScore = 0f,
                     activeStage = TacticStage.S0_NEUTRAL,
+                    alertTitle = "SHIELD READY",
                     oneLineReason = "Session memory wiped — ready for next call.",
                     matchedTriggers = emptyList(),
                     transcriptEntries = emptyList(),
+                    latestMeasurement = null,
+                    guardianStatusMessage = null,
                     vadSpeechProb = 0f,
                     acousticStress = 0f,
                     voiceEnergy = 0f,
@@ -514,8 +529,10 @@ class ShieldOrchestrator(private val appContext: Context) {
             var latestScore = 0f
             var latestLevel = RiskLevel.SAFE
             var latestStage = TacticStage.S0_NEUTRAL
+            var latestAlertTitle = _uiState.value.alertTitle
             var latestReason = _uiState.value.oneLineReason
             var latestTriggers: List<String> = emptyList()
+            var latestTurnTriggers: List<String> = emptyList()
 
             asr.transcripts.collect { seg ->
                 var newMeasurement = _uiState.value.latestMeasurement
@@ -531,8 +548,10 @@ class ShieldOrchestrator(private val appContext: Context) {
                     latestScore = verdict.riskScore
                     latestLevel = verdict.riskLevel
                     latestStage = verdict.activeStage
+                    latestAlertTitle = verdict.alertTitle
                     latestReason = verdict.oneLineReason
                     latestTriggers = verdict.matchedTriggers
+                    latestTurnTriggers = verdict.currentTurnTriggers
 
                     if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
                         val renderNanos = SystemClock.elapsedRealtimeNanos()
@@ -542,7 +561,8 @@ class ShieldOrchestrator(private val appContext: Context) {
                         }
                         overlayManager.showScamWarning(
                             oneLineReason = verdict.oneLineReason,
-                            latencyMs = recorded?.latencyMs ?: newMeasurement?.latencyMs
+                            latencyMs = recorded?.latencyMs ?: newMeasurement?.latencyMs,
+                            alertTitle = verdict.alertTitle
                         )
                         when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
                             is GuardianSmsOutcome.Sent -> {
@@ -561,7 +581,7 @@ class ShieldOrchestrator(private val appContext: Context) {
                     text = seg.rawText,
                     timestampMs = seg.endMs,
                     isPartial = seg.isPartial,
-                    matchedTriggers = latestTriggers
+                    matchedTriggers = latestTurnTriggers
                 )
 
                 _uiState.update { cur ->
@@ -575,6 +595,7 @@ class ShieldOrchestrator(private val appContext: Context) {
                         riskLevel = latestLevel,
                         riskScore = latestScore,
                         activeStage = latestStage,
+                        alertTitle = latestAlertTitle,
                         oneLineReason = latestReason,
                         matchedTriggers = latestTriggers,
                         transcriptEntries = updatedList,

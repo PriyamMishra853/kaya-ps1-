@@ -74,6 +74,13 @@ class LatencyTracker(
     }
 
     @Synchronized
+    fun resetScenario(scenarioId: String) {
+        pendingTriggers.removeAll { it.scenarioId == scenarioId }
+        recordedAlertTriggers.removeAll { it.startsWith("$scenarioId:") }
+        _measurements.value = _measurements.value.filterNot { it.scenarioId == scenarioId }
+    }
+
+    @Synchronized
     fun resetAll() {
         pendingTriggers.clear()
         recordedAlertTriggers.clear()

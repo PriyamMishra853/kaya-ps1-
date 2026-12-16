@@ -42,10 +42,14 @@ class VadSegmenter(
     private var silenceRunFrames = 0
     private var voicedFramesInUtterance = 0
     private var maxPeakInUtterance = 0f
+    private var lastFrameEndMs = 0L
+    private var lastFrameCapturedNanos = 0L
     private var stressSum = 0f
     private var stressCount = 0
 
     suspend fun processFrame(frame: AudioFrame) {
+        lastFrameEndMs = frame.relativeMs + AudioConstants.FRAME_DURATION_MS
+        lastFrameCapturedNanos = frame.capturedAtNanos
         val sampleStartBeforeWrite = ringBuffer.totalWrittenSamples()
         ringBuffer.write(frame.samples)
 
@@ -151,6 +155,17 @@ class VadSegmenter(
         maxPeakInUtterance = 0f
         stressSum = 0f
         stressCount = 0
+    }
+
+    suspend fun flushPending() {
+        if (inSpeech && voicedFramesInUtterance >= 2 && maxPeakInUtterance >= 0.012f) {
+            emitRollingChunk(
+                endMs = lastFrameEndMs,
+                capturedAtNanos = lastFrameCapturedNanos,
+                isEndpointFlush = true
+            )
+        }
+        resetUtteranceState()
     }
 
     fun wipeSession() {

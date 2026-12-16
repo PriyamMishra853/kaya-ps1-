@@ -64,7 +64,9 @@ data class ScamVerdict(
     val matchedTriggers: List<String>,
     val tier1LatencyMs: Long = 0L,
     val tier2LatencyMs: Long = 0L,
-    val evaluatedAtNanos: Long
+    val evaluatedAtNanos: Long,
+    val alertTitle: String = "SCAM ALERT — HIGH-RISK FRAUD DETECTED",
+    val currentTurnTriggers: List<String> = matchedTriggers
 )
 
 interface ScamDetector {
