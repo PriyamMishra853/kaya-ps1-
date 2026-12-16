@@ -44,11 +44,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Single on-device orchestrator binding Core-Audio, Core-ASR, Core-Scam,
@@ -74,6 +78,7 @@ class ShieldOrchestrator(private val appContext: Context) {
     private var cachedWhisperAsr: SherpaOnnxAsrEngine? = null
     private var activeDetector: HybridScamDetector? = null
     private var sessionJobs = mutableListOf<Job>()
+    private val sessionMutex = Mutex()
     private var telephonyListenerRegistered = false
 
     @Volatile
@@ -231,10 +236,14 @@ class ShieldOrchestrator(private val appContext: Context) {
     }
 
     fun selectLiveMicSource(pref: LiveMicSourcePreference) {
-        val wasLive = _uiState.value.isShieldActive && _uiState.value.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE
-        _uiState.update { it.copy(selectedMicSource = pref, audioSourceName = pref.displayName) }
-        if (wasLive) {
-            startLiveMicShield()
+        scope.launch {
+            sessionMutex.withLock {
+                val wasLive = _uiState.value.isShieldActive && _uiState.value.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE
+                _uiState.update { it.copy(selectedMicSource = pref, audioSourceName = pref.displayName) }
+                if (wasLive) {
+                    startLiveMicShieldLocked(clearSession = false)
+                }
+            }
         }
     }
 
@@ -242,12 +251,42 @@ class ShieldOrchestrator(private val appContext: Context) {
         val cleaned = langCode.trim().lowercase()
         val prev = _uiState.value.asrLanguageCode
         if (prev == cleaned) return
-        _uiState.update { it.copy(asrLanguageCode = cleaned) }
+        _uiState.update {
+            it.copy(
+                asrLanguageCode = cleaned,
+                asrHealthDetail = "Switching Speech Model (${cleaned.ifEmpty { "auto" }.uppercase()})..."
+            )
+        }
         scope.launch {
-            cachedWhisperAsr?.release()
-            cachedWhisperAsr = null
-            if (_uiState.value.isShieldActive && _uiState.value.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE) {
-                startLiveMicShield()
+            sessionMutex.withLock {
+                val wasLive = _uiState.value.isShieldActive && _uiState.value.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE
+                val wasWhisperDemo = _uiState.value.isShieldActive &&
+                    _uiState.value.mode == ShieldOperatingMode.DETERMINISTIC_DEMO &&
+                    _uiState.value.useWhisperOnDemoWav
+                val activeScenario = _uiState.value.selectedScenarioId
+
+                // Stop any active audio/VAD/ASR pipeline FIRST before releasing native Sherpa recognizer
+                if (wasLive || wasWhisperDemo) {
+                    stopInternal(clearTranscripts = false, resetDetector = false)
+                } else {
+                    activeAsrCoordinator?.unbindAndJoin()
+                    activeAsrCoordinator = null
+                }
+
+                val oldWhisper = cachedWhisperAsr
+                cachedWhisperAsr = null
+                if (activeAsrEngine === oldWhisper) {
+                    activeAsrEngine = null
+                }
+                oldWhisper?.release()
+
+                when {
+                    wasLive -> startLiveMicShieldLocked(clearSession = false)
+                    wasWhisperDemo -> startDeterministicDemoLocked(activeScenario)
+                    else -> _uiState.update {
+                        it.copy(asrHealthDetail = "Speech Model set to ${cleaned.ifEmpty { "auto" }.uppercase()}")
+                    }
+                }
             }
         }
     }
@@ -283,238 +322,278 @@ class ShieldOrchestrator(private val appContext: Context) {
         if (trimmed.isEmpty()) return
 
         scope.launch {
-            if (_uiState.value.isShieldActive) {
-                stopInternal(clearTranscripts = false)
-            }
-            val detector = buildOrReuseDetector()
-            val canonical = HinglishNormalizer.normalize(trimmed)
-            val simId = "interactive_sim"
-            val tSpoken = SystemClock.elapsedRealtimeNanos()
-            val verdict = detector.evaluate(
-                canonicalText = canonical,
-                rawText = trimmed,
-                acousticStressScore = acousticStress,
-                timestampMs = (tSpoken / 1_000_000L)
-            )
-
-            var recorded = _uiState.value.latestMeasurement
-            var newGuardianMsg = _uiState.value.guardianStatusMessage
-            if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
-                latencyTracker.resetScenario(simId)
-                latencyTracker.onTriggerSpoken(simId, "sim_turn", tSpoken)
-                recorded = latencyTracker.onAlertRendered(simId, SystemClock.elapsedRealtimeNanos()) ?: recorded
-                overlayManager.showScamWarning(
-                    oneLineReason = verdict.oneLineReason,
-                    latencyMs = recorded?.latencyMs ?: (verdict.tier1LatencyMs + verdict.tier2LatencyMs),
-                    alertTitle = verdict.alertTitle
-                )
-                when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
-                    is GuardianSmsOutcome.Sent -> newGuardianMsg = "Guardian SMS sent to ${smsResult.recipient}"
-                    is GuardianSmsOutcome.FallbackLaunched -> newGuardianMsg = smsResult.reason
-                    is GuardianSmsOutcome.Skipped -> Unit
+            sessionMutex.withLock {
+                if (_uiState.value.isShieldActive) {
+                    stopInternal(clearTranscripts = false, resetDetector = false)
                 }
-            }
-
-            val uiItem = TranscriptUiItem(
-                id = "sim-${SystemClock.elapsedRealtimeNanos()}",
-                text = trimmed,
-                timestampMs = verdict.tier1LatencyMs + verdict.tier2LatencyMs,
-                isPartial = false,
-                matchedTriggers = verdict.currentTurnTriggers
-            )
-
-            _uiState.update { cur ->
-                cur.copy(
-                    isShieldActive = false,
-                    mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
-                    riskLevel = verdict.riskLevel,
-                    riskScore = verdict.riskScore,
-                    activeStage = verdict.activeStage,
-                    alertTitle = verdict.alertTitle,
-                    oneLineReason = verdict.oneLineReason,
-                    matchedTriggers = verdict.matchedTriggers,
-                    transcriptEntries = (cur.transcriptEntries + uiItem).takeLast(40),
-                    latestMeasurement = recorded,
-                    allMeasurements = latencyTracker.measurements.value,
-                    guardianStatusMessage = newGuardianMsg,
-                    audioHealthDetail = "Call Simulator (${verdict.tier1LatencyMs + verdict.tier2LatencyMs}ms AI inference)",
-                    asrHealthDetail = "Direct Hinglish Simulator • On-Device ONNX"
+                val detector = buildOrReuseDetector()
+                val canonical = HinglishNormalizer.normalize(trimmed)
+                val simId = "interactive_sim"
+                val tSpoken = SystemClock.elapsedRealtimeNanos()
+                val verdict = detector.evaluate(
+                    canonicalText = canonical,
+                    rawText = trimmed,
+                    acousticStressScore = acousticStress,
+                    timestampMs = (tSpoken / 1_000_000L)
                 )
+
+                var recorded = _uiState.value.latestMeasurement
+                var newGuardianMsg = _uiState.value.guardianStatusMessage
+                if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
+                    latencyTracker.resetScenario(simId)
+                    latencyTracker.onTriggerSpoken(simId, "sim_turn", tSpoken)
+                    recorded = latencyTracker.onAlertRendered(simId, SystemClock.elapsedRealtimeNanos()) ?: recorded
+                    overlayManager.showScamWarning(
+                        oneLineReason = verdict.oneLineReason,
+                        latencyMs = recorded?.latencyMs ?: (verdict.tier1LatencyMs + verdict.tier2LatencyMs),
+                        alertTitle = verdict.alertTitle
+                    )
+                    when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
+                        is GuardianSmsOutcome.Sent -> newGuardianMsg = "Guardian SMS sent to ${smsResult.recipient}"
+                        is GuardianSmsOutcome.FallbackLaunched -> newGuardianMsg = smsResult.reason
+                        is GuardianSmsOutcome.Skipped -> Unit
+                    }
+                }
+
+                val uiItem = TranscriptUiItem(
+                    id = "sim-${SystemClock.elapsedRealtimeNanos()}",
+                    text = trimmed,
+                    timestampMs = verdict.tier1LatencyMs + verdict.tier2LatencyMs,
+                    isPartial = false,
+                    matchedTriggers = verdict.currentTurnTriggers
+                )
+
+                _uiState.update { cur ->
+                    cur.copy(
+                        isShieldActive = false,
+                        mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
+                        riskLevel = verdict.riskLevel,
+                        riskScore = verdict.riskScore,
+                        activeStage = verdict.activeStage,
+                        alertTitle = verdict.alertTitle,
+                        oneLineReason = verdict.oneLineReason,
+                        matchedTriggers = verdict.matchedTriggers,
+                        transcriptEntries = (cur.transcriptEntries + uiItem).takeLast(40),
+                        latestMeasurement = recorded,
+                        allMeasurements = latencyTracker.measurements.value,
+                        guardianStatusMessage = newGuardianMsg,
+                        audioHealthDetail = "Call Simulator (${verdict.tier1LatencyMs + verdict.tier2LatencyMs}ms AI inference)",
+                        asrHealthDetail = "Direct Hinglish Simulator • On-Device ONNX"
+                    )
+                }
             }
         }
     }
 
     fun startLiveMicShield() {
         scope.launch {
-            stopInternal(clearTranscripts = true)
+            sessionMutex.withLock {
+                startLiveMicShieldLocked(clearSession = true)
+            }
+        }
+    }
+
+    private suspend fun startLiveMicShieldLocked(clearSession: Boolean) {
+        stopInternal(clearTranscripts = clearSession, resetDetector = clearSession)
+        if (clearSession) {
             guardianManager.resetSessionCooldown()
+        }
 
-            val detector = buildOrReuseDetector()
+        val detector = buildOrReuseDetector()
+        if (clearSession) {
             detector.resetSession()
+        }
 
-            val vadProcessor = createBestVadProcessor()
-            val vadSegmenter = VadSegmenter(vadProcessor = vadProcessor)
-            activeVadProcessor = vadProcessor
-            activeVadSegmenter = vadSegmenter
-
-            val asr = getOrInitWhisperEngine()
-            asr.resetSession()
-            activeAsrEngine = asr
-
-            val micSource = LiveMicAudioSource(
-                audioRouter = audioRouter,
-                enableSpeakerphone = true,
-                enableAec = false, // Never echo-cancel speakerphone caller downlink voice
-                enableNs = false,
-                sourcePreference = _uiState.value.selectedMicSource
-            )
-            activeSource = micSource
-
+        val asr = try {
+            getOrInitWhisperEngine().also { it.resetSession() }
+        } catch (t: Throwable) {
             _uiState.update {
                 it.copy(
-                    isShieldActive = true,
-                    mode = ShieldOperatingMode.LIVE_SPEAKERPHONE,
-                    riskLevel = RiskLevel.SAFE,
-                    riskScore = 0f,
-                    activeStage = TacticStage.S0_NEUTRAL,
-                    alertTitle = "SHIELD ACTIVE — SAFE",
-                    oneLineReason = "Listening on speakerphone — zero audio leaves device.",
-                    matchedTriggers = emptyList(),
-                    transcriptEntries = emptyList(),
-                    latestMeasurement = null,
-                    guardianStatusMessage = null,
-                    deadMicDetected = false,
-                    voiceEnergy = 0f,
-                    lowBandEnergy = 0f,
-                    midBandEnergy = 0f,
-                    highBandEnergy = 0f,
-                    audioHealthDetail = "Initializing Live Mic (${_uiState.value.selectedMicSource.displayName})...",
-                    asrHealthDetail = asr.health.value.modelName
+                    isShieldActive = false,
+                    asrHealthDetail = "Speech model load failed: ${t.message ?: t.javaClass.simpleName}",
+                    audioHealthDetail = "Idle"
                 )
             }
-
-            bindSessionPipelines(
-                scenarioId = "live_call",
-                source = micSource,
-                vadSegmenter = vadSegmenter,
-                asr = asr,
-                detector = detector
-            )
-            micSource.start(scope)
+            return
         }
+        activeAsrEngine = asr
+
+        val vadProcessor = createBestVadProcessor()
+        val vadSegmenter = VadSegmenter(vadProcessor = vadProcessor)
+        activeVadProcessor = vadProcessor
+        activeVadSegmenter = vadSegmenter
+
+        val micSource = LiveMicAudioSource(
+            audioRouter = audioRouter,
+            enableSpeakerphone = true,
+            enableAec = false, // Never echo-cancel speakerphone caller downlink voice
+            enableNs = false,
+            sourcePreference = _uiState.value.selectedMicSource
+        )
+        activeSource = micSource
+
+        _uiState.update { cur ->
+            cur.copy(
+                isShieldActive = true,
+                mode = ShieldOperatingMode.LIVE_SPEAKERPHONE,
+                riskLevel = if (clearSession) RiskLevel.SAFE else cur.riskLevel,
+                riskScore = if (clearSession) 0f else cur.riskScore,
+                activeStage = if (clearSession) TacticStage.S0_NEUTRAL else cur.activeStage,
+                alertTitle = if (clearSession) "SHIELD ACTIVE — SAFE" else cur.alertTitle,
+                oneLineReason = if (clearSession) "Listening on speakerphone — zero audio leaves device." else cur.oneLineReason,
+                matchedTriggers = if (clearSession) emptyList() else cur.matchedTriggers,
+                transcriptEntries = if (clearSession) emptyList() else cur.transcriptEntries,
+                latestMeasurement = if (clearSession) null else cur.latestMeasurement,
+                guardianStatusMessage = if (clearSession) null else cur.guardianStatusMessage,
+                deadMicDetected = false,
+                voiceEnergy = 0f,
+                lowBandEnergy = 0f,
+                midBandEnergy = 0f,
+                highBandEnergy = 0f,
+                audioHealthDetail = "Initializing Live Mic (${_uiState.value.selectedMicSource.displayName})...",
+                asrHealthDetail = asr.health.value.modelName
+            )
+        }
+
+        bindSessionPipelines(
+            scenarioId = "live_call",
+            source = micSource,
+            vadSegmenter = vadSegmenter,
+            asr = asr,
+            detector = detector
+        )
+        micSource.start(scope)
     }
 
     fun startDeterministicDemo(scenarioId: String = _uiState.value.selectedScenarioId) {
         scope.launch {
-            val scenario = _uiState.value.scenarios.firstOrNull { it.id == scenarioId } ?: return@launch
-            stopInternal(clearTranscripts = true)
-            guardianManager.resetSessionCooldown()
-            latencyTracker.resetScenario(scenario.id)
-
-            val detector = buildOrReuseDetector()
-            detector.resetSession()
-
-            val vadProcessor = createBestVadProcessor()
-            val vadSegmenter = VadSegmenter(vadProcessor = vadProcessor)
-            activeVadProcessor = vadProcessor
-            activeVadSegmenter = vadSegmenter
-
-            val useWhisper = _uiState.value.useWhisperOnDemoWav
-            val asr: StreamingAsrEngine = if (useWhisper) {
-                getOrInitWhisperEngine().also { it.resetSession() }
-            } else {
-                ScriptedDemoAsrEngine(
-                    utterances = scenario.scriptedUtterances,
-                    nanoClock = { SystemClock.elapsedRealtimeNanos() }
-                ).also { it.initialize() }
+            sessionMutex.withLock {
+                startDeterministicDemoLocked(scenarioId)
             }
-            activeAsrEngine = asr
+        }
+    }
 
-            val wavSource = DeterministicWavAudioSource(
-                streamProvider = { appContext.assets.open(scenario.assetWavPath) },
-                triggers = scenario.triggers.map { it.toAudioTriggerMarker() },
-                realTimePacing = true,
-                nanoClock = { SystemClock.elapsedRealtimeNanos() },
-                onTriggerReached = { marker, nanos ->
-                    latencyTracker.onTriggerSpoken(scenario.id, marker.id, nanos)
-                },
-                onCompleted = {
-                    scope.launch {
-                        try {
-                            vadSegmenter.flushPending()
-                        } catch (_: Exception) {
-                        }
-                        _uiState.update {
-                            it.copy(
-                                isShieldActive = false,
-                                audioHealthDetail = "Completed: ${scenario.title}"
-                            )
-                        }
+    private suspend fun startDeterministicDemoLocked(scenarioId: String) {
+        val scenario = _uiState.value.scenarios.firstOrNull { it.id == scenarioId } ?: return
+        stopInternal(clearTranscripts = true)
+        guardianManager.resetSessionCooldown()
+        latencyTracker.resetScenario(scenario.id)
+
+        val detector = buildOrReuseDetector()
+        detector.resetSession()
+
+        val useWhisper = _uiState.value.useWhisperOnDemoWav
+        val asr: StreamingAsrEngine = if (useWhisper) {
+            try {
+                getOrInitWhisperEngine().also { it.resetSession() }
+            } catch (t: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isShieldActive = false,
+                        asrHealthDetail = "Speech model load failed: ${t.message ?: t.javaClass.simpleName}"
+                    )
+                }
+                return
+            }
+        } else {
+            ScriptedDemoAsrEngine(
+                utterances = scenario.scriptedUtterances,
+                nanoClock = { SystemClock.elapsedRealtimeNanos() }
+            ).also { it.initialize() }
+        }
+        activeAsrEngine = asr
+
+        val vadProcessor = createBestVadProcessor()
+        val vadSegmenter = VadSegmenter(vadProcessor = vadProcessor)
+        activeVadProcessor = vadProcessor
+        activeVadSegmenter = vadSegmenter
+
+        val wavSource = DeterministicWavAudioSource(
+            streamProvider = { appContext.assets.open(scenario.assetWavPath) },
+            triggers = scenario.triggers.map { it.toAudioTriggerMarker() },
+            realTimePacing = true,
+            nanoClock = { SystemClock.elapsedRealtimeNanos() },
+            onTriggerReached = { marker, nanos ->
+                latencyTracker.onTriggerSpoken(scenario.id, marker.id, nanos)
+            },
+            onCompleted = {
+                scope.launch {
+                    try {
+                        vadSegmenter.flushPending()
+                    } catch (_: Exception) {
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isShieldActive = false,
+                            audioHealthDetail = "Completed: ${scenario.title}"
+                        )
                     }
                 }
-            )
-            activeSource = wavSource
-
-            _uiState.update {
-                it.copy(
-                    isShieldActive = true,
-                    mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
-                    selectedScenarioId = scenario.id,
-                    riskLevel = RiskLevel.SAFE,
-                    riskScore = 0f,
-                    activeStage = TacticStage.S0_NEUTRAL,
-                    alertTitle = "SHIELD ACTIVE — SAFE",
-                    oneLineReason = "Running demo: ${scenario.title}",
-                    matchedTriggers = emptyList(),
-                    transcriptEntries = emptyList(),
-                    latestMeasurement = null,
-                    allMeasurements = latencyTracker.measurements.value,
-                    guardianStatusMessage = null,
-                    audioHealthDetail = "Streaming ${scenario.assetWavPath}",
-                    asrHealthDetail = asr.health.value.modelName
-                )
             }
+        )
+        activeSource = wavSource
 
-            bindSessionPipelines(
-                scenarioId = scenario.id,
-                source = wavSource,
-                vadSegmenter = vadSegmenter,
-                asr = asr,
-                detector = detector
+        _uiState.update {
+            it.copy(
+                isShieldActive = true,
+                mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
+                selectedScenarioId = scenario.id,
+                riskLevel = RiskLevel.SAFE,
+                riskScore = 0f,
+                activeStage = TacticStage.S0_NEUTRAL,
+                alertTitle = "SHIELD ACTIVE — SAFE",
+                oneLineReason = "Running demo: ${scenario.title}",
+                matchedTriggers = emptyList(),
+                transcriptEntries = emptyList(),
+                latestMeasurement = null,
+                allMeasurements = latencyTracker.measurements.value,
+                guardianStatusMessage = null,
+                audioHealthDetail = "Streaming ${scenario.assetWavPath}",
+                asrHealthDetail = asr.health.value.modelName
             )
-
-            if (_uiState.value.playDemoAudioAloud) {
-                wavAudioPlayer.playAsync(scope) { appContext.assets.open(scenario.assetWavPath) }
-            }
-            wavSource.start(scope)
         }
+
+        bindSessionPipelines(
+            scenarioId = scenario.id,
+            source = wavSource,
+            vadSegmenter = vadSegmenter,
+            asr = asr,
+            detector = detector
+        )
+
+        if (_uiState.value.playDemoAudioAloud) {
+            wavAudioPlayer.playAsync(scope) { appContext.assets.open(scenario.assetWavPath) }
+        }
+        wavSource.start(scope)
     }
 
     fun stopAndWipeSession() {
         scope.launch {
-            stopInternal(clearTranscripts = true)
-            guardianManager.resetSessionCooldown()
-            _uiState.update {
-                it.copy(
-                    isShieldActive = false,
-                    riskLevel = RiskLevel.SAFE,
-                    riskScore = 0f,
-                    activeStage = TacticStage.S0_NEUTRAL,
-                    alertTitle = "SHIELD READY",
-                    oneLineReason = "Session memory wiped — ready for next call.",
-                    matchedTriggers = emptyList(),
-                    transcriptEntries = emptyList(),
-                    latestMeasurement = null,
-                    guardianStatusMessage = null,
-                    vadSpeechProb = 0f,
-                    acousticStress = 0f,
-                    voiceEnergy = 0f,
-                    lowBandEnergy = 0f,
-                    midBandEnergy = 0f,
-                    highBandEnergy = 0f,
-                    deadMicDetected = false,
-                    audioHealthDetail = "Wiped & Idle"
-                )
+            sessionMutex.withLock {
+                stopInternal(clearTranscripts = true, resetDetector = true)
+                guardianManager.resetSessionCooldown()
+                _uiState.update {
+                    it.copy(
+                        isShieldActive = false,
+                        riskLevel = RiskLevel.SAFE,
+                        riskScore = 0f,
+                        activeStage = TacticStage.S0_NEUTRAL,
+                        alertTitle = "SHIELD READY",
+                        oneLineReason = "Session memory wiped — ready for next call.",
+                        matchedTriggers = emptyList(),
+                        transcriptEntries = emptyList(),
+                        latestMeasurement = null,
+                        guardianStatusMessage = null,
+                        vadSpeechProb = 0f,
+                        acousticStress = 0f,
+                        voiceEnergy = 0f,
+                        lowBandEnergy = 0f,
+                        midBandEnergy = 0f,
+                        highBandEnergy = 0f,
+                        deadMicDetected = false,
+                        audioHealthDetail = "Wiped & Idle"
+                    )
+                }
             }
         }
     }
@@ -675,13 +754,7 @@ class ShieldOrchestrator(private val appContext: Context) {
         }
     }
 
-    private suspend fun stopInternal(clearTranscripts: Boolean) {
-        sessionJobs.forEach { it.cancel() }
-        sessionJobs.clear()
-
-        activeAsrCoordinator?.unbind()
-        activeAsrCoordinator = null
-
+    private suspend fun stopInternal(clearTranscripts: Boolean, resetDetector: Boolean = true) {
         wavAudioPlayer.stop()
 
         try {
@@ -691,6 +764,15 @@ class ShieldOrchestrator(private val appContext: Context) {
             activeSource = null
         }
 
+        activeAsrCoordinator?.unbindAndJoin()
+        activeAsrCoordinator = null
+
+        val jobsSnapshot = sessionJobs.toList()
+        sessionJobs.clear()
+        withTimeoutOrNull(1_500L) {
+            jobsSnapshot.forEach { it.cancelAndJoin() }
+        }
+
         activeVadSegmenter?.wipeSession()
         activeVadSegmenter = null
 
@@ -698,8 +780,10 @@ class ShieldOrchestrator(private val appContext: Context) {
         activeVadProcessor = null
 
         activeAsrEngine?.resetSession()
-        activeDetector?.resetSession()
-        overlayManager.dismiss()
+        if (resetDetector) {
+            activeDetector?.resetSession()
+            overlayManager.dismiss()
+        }
 
         if (clearTranscripts) {
             latestAcousticStress = 0f

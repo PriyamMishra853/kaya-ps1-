@@ -55,52 +55,57 @@ class SherpaOnnxAsrEngine(
     override val transcripts: Flow<TranscriptSegment> = _transcripts.asSharedFlow()
 
     private var recognizer: OfflineRecognizer? = null
+    private val recognizerLock = Any()
+    @Volatile
+    private var released = false
     private val utteranceSeq = AtomicLong(1L)
     private var totalLatencyMs = 0L
     private var processedCount = 0L
 
     override suspend fun initialize() = withContext(inferenceDispatcher) {
-        if (recognizer != null) return@withContext
-        try {
-            val whisperConfig = OfflineWhisperModelConfig(
-                encoder = config.encoderAssetPath,
-                decoder = config.decoderAssetPath,
-                language = config.language,
-                task = config.task,
-                tailPaddings = -1
-            )
-            val modelConfig = OfflineModelConfig(
-                whisper = whisperConfig,
-                tokens = config.tokensAssetPath,
-                numThreads = config.numThreads,
-                provider = "cpu",
-                debug = false
-            )
-            val recognizerConfig = OfflineRecognizerConfig(
-                featConfig = FeatureConfig(
-                    sampleRate = AudioConstants.SAMPLE_RATE_HZ,
-                    featureDim = 80,
-                    dither = 0.0f
-                ),
-                modelConfig = modelConfig,
-                decodingMethod = "greedy_search"
-            )
+        synchronized(recognizerLock) {
+            if (released || recognizer != null) return@withContext
+            try {
+                val whisperConfig = OfflineWhisperModelConfig(
+                    encoder = config.encoderAssetPath,
+                    decoder = config.decoderAssetPath,
+                    language = config.language,
+                    task = config.task,
+                    tailPaddings = -1
+                )
+                val modelConfig = OfflineModelConfig(
+                    whisper = whisperConfig,
+                    tokens = config.tokensAssetPath,
+                    numThreads = config.numThreads,
+                    provider = "cpu",
+                    debug = false
+                )
+                val recognizerConfig = OfflineRecognizerConfig(
+                    featConfig = FeatureConfig(
+                        sampleRate = AudioConstants.SAMPLE_RATE_HZ,
+                        featureDim = 80,
+                        dither = 0.0f
+                    ),
+                    modelConfig = modelConfig,
+                    decodingMethod = "greedy_search"
+                )
 
-            recognizer = OfflineRecognizer(
-                assetManager = if (config.useAssetManager) assetManager else null,
-                config = recognizerConfig
-            )
+                recognizer = OfflineRecognizer(
+                    assetManager = if (config.useAssetManager) assetManager else null,
+                    config = recognizerConfig
+                )
 
-            _health.value = _health.value.copy(
-                initialized = true,
-                detail = "Ready (offline Whisper INT8)"
-            )
-        } catch (t: Throwable) {
-            _health.value = _health.value.copy(
-                initialized = false,
-                detail = "ASR init failed: ${t.message ?: t.javaClass.simpleName}"
-            )
-            throw t
+                _health.value = _health.value.copy(
+                    initialized = true,
+                    detail = "Ready (offline Whisper INT8)"
+                )
+            } catch (t: Throwable) {
+                _health.value = _health.value.copy(
+                    initialized = false,
+                    detail = "ASR init failed: ${t.message ?: t.javaClass.simpleName}"
+                )
+                throw t
+            }
         }
     }
 
@@ -110,8 +115,7 @@ class SherpaOnnxAsrEngine(
         endMs: Long,
         isEndpointFlush: Boolean
     ) {
-        if (pcm16k.isEmpty()) return
-        val activeRecognizer = recognizer ?: return
+        if (pcm16k.isEmpty() || released) return
 
         val decodeResult = withContext(inferenceDispatcher) {
             val tStart = nanoClock()
@@ -137,13 +141,20 @@ class SherpaOnnxAsrEngine(
                 }
             }
 
-            val stream = activeRecognizer.createStream()
-            val text = try {
-                stream.acceptWaveform(floatSamples, AudioConstants.SAMPLE_RATE_HZ)
-                activeRecognizer.decode(stream)
-                activeRecognizer.getResult(stream).text
-            } finally {
-                stream.release()
+            // Serialize all native JNI calls with release() to prevent use-after-free crashes
+            val text = synchronized(recognizerLock) {
+                val activeRecognizer = recognizer
+                if (released || activeRecognizer == null) {
+                    return@withContext null
+                }
+                val stream = activeRecognizer.createStream()
+                try {
+                    stream.acceptWaveform(floatSamples, AudioConstants.SAMPLE_RATE_HZ)
+                    activeRecognizer.decode(stream)
+                    activeRecognizer.getResult(stream).text
+                } finally {
+                    stream.release()
+                }
             }
             val tEnd = nanoClock()
             val latencyMs = ((tEnd - tStart) / 1_000_000L).coerceAtLeast(0L)
@@ -207,13 +218,16 @@ class SherpaOnnxAsrEngine(
     }
 
     override fun release() {
+        released = true
         resetSession()
-        try {
-            recognizer?.release()
-        } catch (_: Exception) {
-        } finally {
-            recognizer = null
-            _health.value = _health.value.copy(initialized = false, detail = "Released")
+        synchronized(recognizerLock) {
+            try {
+                recognizer?.release()
+            } catch (_: Exception) {
+            } finally {
+                recognizer = null
+                _health.value = _health.value.copy(initialized = false, detail = "Released")
+            }
         }
     }
 }

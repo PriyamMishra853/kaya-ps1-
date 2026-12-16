@@ -24,6 +24,8 @@ class SileroVadProcessor(
     private val context = FloatArray(AudioConstants.SILERO_CONTEXT_SAMPLES)
     private val inputBuffer = FloatArray(AudioConstants.SILERO_CONTEXT_SAMPLES + AudioConstants.FRAME_SAMPLES)
     private var state = FloatArray(2 * 1 * 128)
+    @Volatile
+    private var released = false
 
     init {
         val opts = OrtSession.SessionOptions().apply {
@@ -38,6 +40,7 @@ class SileroVadProcessor(
 
     @Synchronized
     override fun detectSpeechProbability(frame512: ShortArray): Float {
+        if (released) return 0f
         require(frame512.size == AudioConstants.FRAME_SAMPLES) {
             "SileroVadProcessor requires ${AudioConstants.FRAME_SAMPLES} samples, got ${frame512.size}"
         }
@@ -119,7 +122,12 @@ class SileroVadProcessor(
 
     @Synchronized
     override fun release() {
+        if (released) return
+        released = true
         reset()
-        session.close()
+        try {
+            session.close()
+        } catch (_: Exception) {
+        }
     }
 }

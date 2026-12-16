@@ -1,14 +1,23 @@
 package com.kaya.scamshield.asr
 
 import com.kaya.scamshield.audio.SpeechChunk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,5 +62,58 @@ class ScriptedDemoAsrAndCoordinatorTest {
 
         coordinator.unbind()
         collectJob.cancel()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `unbindAndJoin waits for in-flight ASR decode before engine release`() = runTest {
+        val decodeStarted = CompletableDeferred<Unit>()
+        val allowDecodeFinish = CompletableDeferred<Unit>()
+        var decodingActive = false
+        var releasedWhileDecoding = false
+
+        val slowEngine = object : StreamingAsrEngine {
+            private val _health = MutableStateFlow(AsrHealth(true, "slow", 0, 0, 0, "ok"))
+            override val health: StateFlow<AsrHealth> = _health.asStateFlow()
+            private val _transcripts = MutableSharedFlow<TranscriptSegment>()
+            override val transcripts: Flow<TranscriptSegment> = _transcripts.asSharedFlow()
+            override suspend fun initialize() = Unit
+            override suspend fun processAudioChunk(pcm16k: ShortArray, startMs: Long, endMs: Long, isEndpointFlush: Boolean) {
+                withContext(NonCancellable) {
+                    decodingActive = true
+                    try {
+                        decodeStarted.complete(Unit)
+                        allowDecodeFinish.await()
+                    } finally {
+                        decodingActive = false
+                    }
+                }
+            }
+            override fun resetSession() = Unit
+            override fun release() {
+                if (decodingActive) releasedWhileDecoding = true
+            }
+        }
+
+        val coordinator = AsrPipelineCoordinator(slowEngine)
+        val chunks = MutableSharedFlow<SpeechChunk>(extraBufferCapacity = 4)
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        coordinator.bind(this + dispatcher, chunks)
+        runCurrent()
+
+        chunks.emit(SpeechChunk(ShortArray(512), 0L, 500L, 1L, 0.2f, isEndpointFlush = true))
+        decodeStarted.await()
+
+        val unbindJob = launch(dispatcher) {
+            coordinator.unbindAndJoin()
+            slowEngine.release()
+        }
+        runCurrent()
+        assertFalse("unbindAndJoin must not return before in-flight decode completes", unbindJob.isCompleted)
+
+        allowDecodeFinish.complete(Unit)
+        runCurrent()
+        assertTrue(unbindJob.isCompleted)
+        assertFalse("Engine must never be released while decode is in flight", releasedWhileDecoding)
     }
 }

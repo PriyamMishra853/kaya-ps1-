@@ -3,10 +3,12 @@ package com.kaya.scamshield.asr
 import com.kaya.scamshield.audio.SpeechChunk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Connects Core-Audio SpeechChunk emissions into the active StreamingAsrEngine,
@@ -56,5 +58,24 @@ class AsrPipelineCoordinator(
         workerJob = null
         queue?.close()
         queue = null
+    }
+
+    /**
+     * Cancels pipeline jobs and awaits completion of any in-flight native ASR chunk
+     * before the caller resets or releases the underlying [StreamingAsrEngine].
+     */
+    suspend fun unbindAndJoin() {
+        val cJob = collectorJob
+        val wJob = workerJob
+        collectorJob = null
+        workerJob = null
+        queue?.close()
+        queue = null
+        cJob?.cancel()
+        wJob?.cancel()
+        withTimeoutOrNull(2_500L) {
+            cJob?.join()
+            wJob?.join()
+        }
     }
 }
