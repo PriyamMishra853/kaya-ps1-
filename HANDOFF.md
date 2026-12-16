@@ -1,11 +1,11 @@
 # Session Handoff — Live Scam-Call Shield (PS1)
 
-> **Current Release**: **`v3.2.0`** (`versionCode = 32`, signed Release APK) · **Repo Branch**: `main`
-> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.2.0.apk (`198 MB` / `207,657,404` bytes, SHA-256 `ea261019f00600292141e57dd617d5130e79aa60568204a45d5b8f950ef56b53`)
+> **Current Release**: **`v3.3.0`** (`versionCode = 33`, signed Release APK) · **Repo Branch**: `main`
+> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.3.0.apk (`199 MB` / `208,468,614` bytes, SHA-256 `18a6001d5520a576ef23618bb4cd99eb16a2d3ceb2c95416d0265bd94e080de8`)
 
 ---
 
-## 1. Current Verified Status (`v3.2.0`)
+## 1. Current Verified Status (`v3.3.0`)
 
 - **Gradle Build & Verification**:
   - Command:
@@ -14,12 +14,15 @@
       android/gradlew -p android test :app:testDebugUnitTest :app:assembleRelease --offline
     ```
   - Result: **BUILD SUCCESSFUL** (`lintVitalRelease` clean, APK v2 + v3 signed via `~/.android/kaya_release.jks`).
-  - **Unit & End-to-End Tests**: **`39 / 39` passing across `12` test files (`0` failures, `0` skipped)**:
+  - **Unit & End-to-End Tests**: **`40 / 40` passing across `12` test files (`0` failures, `0` skipped)**:
     - `:core-audio`: `8 / 8` (`PcmRingBufferTest` 3, `VadSegmenterAndStressTest` 3, `WavParserAndDeterministicSourceTest` 2)
     - `:core-asr`: `10 / 10` (`HinglishNormalizerTest` 7, `TranscriptOverlapDeduperTest` 2, `ScriptedDemoAsrAndCoordinatorTest` 1)
-    - `:core-scam`: `17 / 17` (`HybridScamDetectorTest` 13, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
-    - `:benchmark-harness`: `2 / 2` (`DemoScenarioRepositoryAndLatencyTrackerTest` 2)
+    - `:core-scam`: `18 / 18` (`HybridScamDetectorTest` 14, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
+    - `:benchmark-harness`: `2 / 2` (`DemoScenarioRepositoryAndLatencyTrackerTest` 2 — 8 spoken scenarios: 5 scam + 3 normal + FP gauntlet)
     - `:app`: `2 / 2` (`PrivacyManifestGuardTest` 1, `GuardianAlertManagerTest` 1)
+- **ML + Backend Accuracy Audit (`v3.3.0`)**:
+  - Real `scam_classifier_int8.onnx` (`12.94 MB`) + `scam_ontology_v1.json` verified across all `27` call tracks: **`16 / 16` scam calls caught (`100%`)**, **`0 / 11` normal call false positives (`0%`)**, and **`20 / 20` single-turn adversarial probes** passed.
+  - Raised fuzzy single-token Jaro-Winkler threshold (`0.89 -> 0.93` in `Tier1FuzzyMatcher.kt`) so `"customer"` no longer false-matches `"customs"`, added BSES/TPDDL/MSEDCL electricity-cut cues & distinct utility headline in `OneLineExplainer.kt`, tightened `HybridScamDetector.kt` single-turn clamp below `tauCaution`, and added `simulateCallerTurn()` + **Call Simulator** UI (`8` spoken WAVs + Interactive Caller Line Tester).
 - **Permissions Audit (`aapt2 dump permissions` on `app-release.apk`)**:
   - Present: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `READ_PHONE_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`.
   - **Strictly Omitted (Zero-Cloud + Play-Protect Clean)**: `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, `SEND_SMS`, `READ_SMS`, `BIND_ACCESSIBILITY_SERVICE`.

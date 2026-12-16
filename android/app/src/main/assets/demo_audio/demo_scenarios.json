@@ -124,6 +124,44 @@
     ]
   },
   {
+    "id": "scam_electricity_cut",
+    "title": "Electricity / BSES Disconnection Scam",
+    "description": "Claims power will be disconnected at 9:30 PM tonight unless verified via remote app or fee.",
+    "assetWavPath": "demo_audio/scam_electricity_cut.wav",
+    "expectAlert": true,
+    "triggers": [
+      {
+        "id": "power_cut",
+        "spokenAtMs": 5558,
+        "expectedCategory": "PANIC_COERCION",
+        "phraseHint": "bijli cut ho jayegi"
+      },
+      {
+        "id": "elec_exploit",
+        "spokenAtMs": 10124,
+        "expectedCategory": "EXPLOIT_HOOK",
+        "phraseHint": "AnyDesk download verification fee"
+      }
+    ],
+    "scriptedUtterances": [
+      {
+        "startMs": 350,
+        "endMs": 5138,
+        "text": "Hello sir, BSES electricity department vigilance se bol raha hoon."
+      },
+      {
+        "startMs": 5558,
+        "endMs": 9704,
+        "text": "Aapka smart meter bill pending hai, aaj raat bijli cut ho jayegi."
+      },
+      {
+        "startMs": 10124,
+        "endMs": 15175,
+        "text": "Disconnection rokne ke liye turant AnyDesk download karke verification fee bhejein."
+      }
+    ]
+  },
+  {
     "id": "normal_bank_reminder",
     "title": "Normal Bank EMI Reminder",
     "description": "Legitimate automated/agent EMI reminder explicitly stating never share OTP or PIN.",
@@ -165,6 +203,26 @@
         "startMs": 3917,
         "endMs": 7629,
         "text": "Haan bas metro se nikal raha hoon, chai pe milte hain."
+      }
+    ]
+  },
+  {
+    "id": "normal_cash_family",
+    "title": "Normal Cash & Friend UPI Call",
+    "description": "Mentions 5000 cash, ATM withdrawal, and dinner UPI split \u2014 tests zero false positives.",
+    "assetWavPath": "demo_audio/normal_cash_family.wav",
+    "expectAlert": false,
+    "triggers": [],
+    "scriptedUtterances": [
+      {
+        "startMs": 350,
+        "endMs": 4314,
+        "text": "Hello bhai, mujhe 5000 cash chahiye kal wapas kar doonga."
+      },
+      {
+        "startMs": 4734,
+        "endMs": 8786,
+        "text": "ATM se paise nikalne hain aur dinner ke 2000 rupaye bhej dena."
       }
     ]
   }

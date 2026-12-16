@@ -155,6 +155,9 @@ class MainActivity : ComponentActivity() {
                         onStartDemo = {
                             CallShieldForegroundService.startDemo(this, state.selectedScenarioId)
                         },
+                        onSimulateCallerTurn = { text ->
+                            orchestrator.simulateCallerTurn(text)
+                        },
                         onStopAndWipe = {
                             CallShieldForegroundService.stopAndWipe(this)
                         },

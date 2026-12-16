@@ -79,7 +79,8 @@ object OneLineExplainer {
         )
         val hasUtilityOrTax = containsAny(
             sig,
-            "electricity", "bijli", "bses", "tata power", "power-cut", "utility",
+            "electricity", "bijli", "bses", "tpddl", "msedcl", "tata power",
+            "power-cut", "power-disconnection", "utility",
             "challan", "tax", "electricity_utility", "tax_challan_threat"
         )
         val hasJobOrLottery = containsAny(
@@ -109,11 +110,11 @@ object OneLineExplainer {
         }
 
         return when {
-            hasScreenShare -> "SCAM ALERT — DO NOT INSTALL / SCREEN-SHARE"
             hasCourierDrugs && hasPoliceArrest -> "SCAM ALERT — FAKE COURIER & POLICE THREAT"
             hasPoliceArrest -> "SCAM ALERT — FAKE POLICE / DIGITAL ARREST"
+            hasUtilityOrTax -> "SCAM ALERT — FAKE UTILITY / POWER-CUT THREAT"
+            hasScreenShare -> "SCAM ALERT — DO NOT INSTALL / SCREEN-SHARE"
             hasCourierDrugs -> "SCAM ALERT — FAKE COURIER / PARCEL THREAT"
-            hasUtilityOrTax -> "SCAM ALERT — FAKE UTILITY / TAX THREAT"
             hasJobOrLottery -> "SCAM ALERT — FAKE OFFER / FEE TRAP"
             hasOtpPin && !hasMoneyTransfer -> "SCAM ALERT — DO NOT SHARE OTP / PIN"
             hasMoneyTransfer && !hasOtpPin -> "SCAM ALERT — DO NOT SEND MONEY / UPI PIN"

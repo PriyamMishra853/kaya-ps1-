@@ -118,7 +118,7 @@ class Tier1FuzzyMatcher(
         val phraseWords = phrase.split(' ')
         if (phraseWords.size == 1 && phrase.length >= 5) {
             for (tok in tokens) {
-                if (tok.length >= 4 && jaroWinkler(tok, phrase) >= 0.89) {
+                if (tok.length >= 4 && jaroWinkler(tok, phrase) >= 0.93) {
                     return 0.88f
                 }
             }

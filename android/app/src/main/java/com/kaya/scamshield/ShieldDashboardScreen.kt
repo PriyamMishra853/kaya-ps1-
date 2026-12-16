@@ -42,6 +42,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -105,6 +106,7 @@ fun ShieldDashboardScreen(
     onTogglePlayAloud: (Boolean) -> Unit,
     onStartLive: () -> Unit,
     onStartDemo: () -> Unit,
+    onSimulateCallerTurn: (String) -> Unit,
     onStopAndWipe: () -> Unit,
     onClearBenchmarks: () -> Unit,
     modifier: Modifier = Modifier
@@ -167,6 +169,7 @@ fun ShieldDashboardScreen(
                     onTogglePlayAloud = onTogglePlayAloud,
                     onStartLive = onStartLive,
                     onStartDemo = onStartDemo,
+                    onSimulateCallerTurn = onSimulateCallerTurn,
                     onStopAndWipe = onStopAndWipe
                 )
             }
@@ -588,6 +591,7 @@ private fun TacticStagePill(label: String, active: Boolean, activeColor: Color, 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ControlModeCard(
     state: ShieldUiState,
@@ -599,8 +603,11 @@ private fun ControlModeCard(
     onTogglePlayAloud: (Boolean) -> Unit,
     onStartLive: () -> Unit,
     onStartDemo: () -> Unit,
+    onSimulateCallerTurn: (String) -> Unit,
     onStopAndWipe: () -> Unit
 ) {
+    var customCallerLine by remember { mutableStateOf("") }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         border = BorderStroke(1.dp, CardBorder),
@@ -620,13 +627,13 @@ private fun ControlModeCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ModeChip(
-                        title = "Live Call Shield",
+                        title = "Live Mic Shield",
                         selected = state.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE,
                         onClick = { onSelectMode(ShieldOperatingMode.LIVE_SPEAKERPHONE) },
                         modifier = Modifier.weight(1f)
                     )
                     ModeChip(
-                        title = "Demo Calls (Test)",
+                        title = "Call Simulator",
                         selected = state.mode == ShieldOperatingMode.DETERMINISTIC_DEMO,
                         onClick = { onSelectMode(ShieldOperatingMode.DETERMINISTIC_DEMO) },
                         modifier = Modifier.weight(1f)
@@ -811,7 +818,7 @@ private fun ControlModeCard(
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (state.isShieldActive) "Restart Selected Demo" else "Play & Test Selected Call",
+                            text = if (state.isShieldActive) "Restart Call Simulation" else "Simulate Selected Call",
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
@@ -819,6 +826,101 @@ private fun ControlModeCard(
                     if (state.isShieldActive) {
                         OutlinedButton(onClick = onStopAndWipe, modifier = Modifier.height(46.dp)) {
                             Icon(Icons.Default.Stop, contentDescription = null, tint = DangerCrimson)
+                        }
+                    }
+                }
+
+                Surface(
+                    color = SubtleSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Interactive Caller Line Tester",
+                                color = TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "New Call (Reset)",
+                                color = BrandBlue,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { onStopAndWipe() }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = customCallerLine,
+                                onValueChange = { customCallerLine = it },
+                                placeholder = {
+                                    Text("Type caller speech (e.g. 5000 cash or OTP batao)", fontSize = 11.sp)
+                                },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val line = customCallerLine.trim()
+                                    if (line.isNotEmpty()) {
+                                        onSimulateCallerTurn(line)
+                                        customCallerLine = ""
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(48.dp)
+                            ) {
+                                Text("Test", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val quickLines = listOf(
+                                Triple("Hello", "Hello, kaun baat kar raha hai?", false),
+                                Triple("5000 cash", "Mujhe 5000 cash chahiye kal de dunga", false),
+                                Triple("EMI due", "Aapka HDFC home loan EMI due hai, bank kabhi OTP nahi maangta", false),
+                                Triple("SBI KYC", "Hello sir main SBI KYC department se bol raha hoon", true),
+                                Triple("Account Block", "Aapka bank account do ghante mein block ho jayega", true),
+                                Triple("Ask OTP", "Abhi verify karne ke liye apna OTP aur PIN bataiye", true),
+                                Triple("Digital Arrest", "CBI police officer bol raha hoon aapke khilaf digital arrest warrant hai", true),
+                                Triple("AnyDesk", "Play Store se AnyDesk install karke code share kijiye", true)
+                            )
+                            quickLines.forEach { (chipLabel, phrase, isScamPreset) ->
+                                Surface(
+                                    modifier = Modifier.clickable { onSimulateCallerTurn(phrase) },
+                                    color = if (isScamPreset) DangerBg else SafeBg,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, if (isScamPreset) DangerBorder else SafeBorder)
+                                ) {
+                                    Text(
+                                        text = chipLabel,
+                                        color = if (isScamPreset) DangerCrimson else SafeEmerald,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

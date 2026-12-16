@@ -30,7 +30,7 @@ class DemoScenarioRepositoryAndLatencyTrackerTest {
         val scenarios = DemoScenarioRepository.loadFromStream(
             requireNotNull(cl.getResourceAsStream("demo_audio/demo_scenarios.json"))
         )
-        assertEquals(6, scenarios.size)
+        assertEquals(8, scenarios.size)
 
         val ontology = ScamOntologyLoader.load(
             requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json"))
@@ -116,23 +116,23 @@ class DemoScenarioRepositoryAndLatencyTrackerTest {
         }
 
         val measurements = latencyTracker.measurements.value
-        assertEquals("Expected latency measurements for all 4 scam scenarios", 4, measurements.size)
+        assertEquals("Expected latency measurements for all 5 scam scenarios", 5, measurements.size)
         assertTrue("All scam alerts must complete < 3000 ms", measurements.all { it.withinSla })
 
         assertEquals(
-            "Expected 4 distinct alert titles across the 4 scam demos: $alertTitlesByScenario",
-            4,
+            "Expected 5 distinct alert titles across the 5 scam demos: $alertTitlesByScenario",
+            5,
             alertTitlesByScenario.values.toSet().size
         )
         assertEquals(
-            "Expected 4 distinct 1-line reasons across the 4 scam demos: $reasonsByScenario",
-            4,
+            "Expected 5 distinct 1-line reasons across the 5 scam demos: $reasonsByScenario",
+            5,
             reasonsByScenario.values.toSet().size
         )
 
         // Verify clean latency re-measurement after resetScenario
         latencyTracker.resetScenario("scam_bank_otp")
-        assertEquals(3, latencyTracker.measurements.value.size)
+        assertEquals(4, latencyTracker.measurements.value.size)
         latencyTracker.onTriggerSpoken("scam_bank_otp", "otp_ask", 1_000_000L)
         val rerun = latencyTracker.onAlertRendered("scam_bank_otp", 250_000_000L)
         assertTrue("Expected fresh measurement after resetScenario", rerun != null && rerun.latencyMs == 249L)

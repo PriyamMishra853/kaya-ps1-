@@ -14,6 +14,7 @@ import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.kaya.scamshield.asr.AsrConfig
 import com.kaya.scamshield.asr.AsrPipelineCoordinator
+import com.kaya.scamshield.asr.HinglishNormalizer
 import com.kaya.scamshield.asr.ScriptedDemoAsrEngine
 import com.kaya.scamshield.asr.SherpaOnnxAsrEngine
 import com.kaya.scamshield.asr.StreamingAsrEngine
@@ -275,6 +276,72 @@ class ShieldOrchestrator(private val appContext: Context) {
     fun clearLatencyBenchmarks() {
         latencyTracker.resetAll()
         _uiState.update { it.copy(latestMeasurement = null, allMeasurements = emptyList()) }
+    }
+
+    fun simulateCallerTurn(rawSpeechText: String, acousticStress: Float = 0.65f) {
+        val trimmed = rawSpeechText.trim()
+        if (trimmed.isEmpty()) return
+
+        scope.launch {
+            if (_uiState.value.isShieldActive) {
+                stopInternal(clearTranscripts = false)
+            }
+            val detector = buildOrReuseDetector()
+            val canonical = HinglishNormalizer.normalize(trimmed)
+            val simId = "interactive_sim"
+            val tSpoken = SystemClock.elapsedRealtimeNanos()
+            val verdict = detector.evaluate(
+                canonicalText = canonical,
+                rawText = trimmed,
+                acousticStressScore = acousticStress,
+                timestampMs = (tSpoken / 1_000_000L)
+            )
+
+            var recorded = _uiState.value.latestMeasurement
+            var newGuardianMsg = _uiState.value.guardianStatusMessage
+            if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
+                latencyTracker.resetScenario(simId)
+                latencyTracker.onTriggerSpoken(simId, "sim_turn", tSpoken)
+                recorded = latencyTracker.onAlertRendered(simId, SystemClock.elapsedRealtimeNanos()) ?: recorded
+                overlayManager.showScamWarning(
+                    oneLineReason = verdict.oneLineReason,
+                    latencyMs = recorded?.latencyMs ?: (verdict.tier1LatencyMs + verdict.tier2LatencyMs),
+                    alertTitle = verdict.alertTitle
+                )
+                when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
+                    is GuardianSmsOutcome.Sent -> newGuardianMsg = "Guardian SMS sent to ${smsResult.recipient}"
+                    is GuardianSmsOutcome.FallbackLaunched -> newGuardianMsg = smsResult.reason
+                    is GuardianSmsOutcome.Skipped -> Unit
+                }
+            }
+
+            val uiItem = TranscriptUiItem(
+                id = "sim-${SystemClock.elapsedRealtimeNanos()}",
+                text = trimmed,
+                timestampMs = verdict.tier1LatencyMs + verdict.tier2LatencyMs,
+                isPartial = false,
+                matchedTriggers = verdict.currentTurnTriggers
+            )
+
+            _uiState.update { cur ->
+                cur.copy(
+                    isShieldActive = false,
+                    mode = ShieldOperatingMode.DETERMINISTIC_DEMO,
+                    riskLevel = verdict.riskLevel,
+                    riskScore = verdict.riskScore,
+                    activeStage = verdict.activeStage,
+                    alertTitle = verdict.alertTitle,
+                    oneLineReason = verdict.oneLineReason,
+                    matchedTriggers = verdict.matchedTriggers,
+                    transcriptEntries = (cur.transcriptEntries + uiItem).takeLast(40),
+                    latestMeasurement = recorded,
+                    allMeasurements = latencyTracker.measurements.value,
+                    guardianStatusMessage = newGuardianMsg,
+                    audioHealthDetail = "Call Simulator (${verdict.tier1LatencyMs + verdict.tier2LatencyMs}ms AI inference)",
+                    asrHealthDetail = "Direct Hinglish Simulator • On-Device ONNX"
+                )
+            }
+        }
     }
 
     fun startLiveMicShield() {

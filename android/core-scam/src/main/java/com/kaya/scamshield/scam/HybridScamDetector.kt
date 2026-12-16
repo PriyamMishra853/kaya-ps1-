@@ -161,7 +161,7 @@ class HybridScamDetector(
             val stageEscalated = (s1 >= 0.48f && s2 >= 0.50f) || t1ExploitConfirmed || onnxExploitCorroborated
             val isPureStage1Intro = (s1 >= 0.40f || t1.impersonationScore >= 0.40f) &&
                 s2 < 0.42f && s3 < 0.45f && t1.panicScore < 0.35f && t1.exploitScore < 0.35f &&
-                effPScam < 0.65f
+                !stageEscalated
 
             val isPureGreeting = meaningfulTokens.isEmpty() ||
                 (clauseTokens.size <= 3 && !hasCorroboratedTier1Trigger && meaningfulTokens.size <= 1)
@@ -174,10 +174,12 @@ class HybridScamDetector(
             } else if (isPureStage1Intro) {
                 rawRisk = minOf(rawRisk, (modelConfig.tauCaution - 0.10f).coerceAtLeast(0.40f))
             } else {
-                // 3. Single short uncorroborated ONNX spike cannot trigger HIGH_RISK without Tier1 / Stage arc / >=5 content tokens
-                val sustainedContext = meaningfulTokens.size >= 5 && effPScam >= modelConfig.tauHigh
+                // 3. Uncorroborated single-turn spike stays SAFE unless corroborated across turns/context
+                val sustainedContext = (distinctTurns >= 2 || substantiveNonMoneyTokens.size >= 6) &&
+                    effPScam >= modelConfig.tauHigh &&
+                    (s1 >= 0.35f || s2 >= 0.40f)
                 if (!hasCorroboratedTier1Trigger && !stageEscalated && !sustainedContext) {
-                    rawRisk = minOf(rawRisk, (modelConfig.tauHigh - 0.05f).coerceAtLeast(modelConfig.tauCaution))
+                    rawRisk = minOf(rawRisk, (modelConfig.tauCaution - 0.08f).coerceAtMost(0.45f))
                 }
             }
 

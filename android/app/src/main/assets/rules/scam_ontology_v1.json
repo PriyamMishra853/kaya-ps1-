@@ -24,7 +24,13 @@
     { "phrase": "customs", "weight": 0.70, "label": "Customs" },
     { "phrase": "fedex", "weight": 0.65, "label": "Courier (FedEx)" },
     { "phrase": "dhl", "weight": 0.60, "label": "Courier (DHL)" },
-    { "phrase": "bluedart", "weight": 0.55, "label": "Courier (BlueDart)" }
+    { "phrase": "bluedart", "weight": 0.55, "label": "Courier (BlueDart)" },
+    { "phrase": "bses", "weight": 0.65, "label": "Electricity (BSES)" },
+    { "phrase": "tpddl", "weight": 0.65, "label": "Electricity (TPDDL)" },
+    { "phrase": "msedcl", "weight": 0.65, "label": "Electricity (MSEDCL)" },
+    { "phrase": "electricity department", "weight": 0.65, "label": "Electricity Dept" },
+    { "phrase": "bijli vibhag", "weight": 0.65, "label": "Electricity Dept" },
+    { "phrase": "income tax", "weight": 0.60, "label": "Income Tax Dept" }
   ],
   "panic_coercion": [
     { "phrase": "account block", "weight": 0.78, "label": "account-block threat" },
@@ -37,6 +43,11 @@
     { "phrase": "number block", "weight": 0.78, "label": "SIM-disconnection threat" },
     { "phrase": "number band", "weight": 0.78, "label": "SIM-disconnection threat" },
     { "phrase": "deactivate", "weight": 0.68, "label": "disconnection threat" },
+    { "phrase": "bijli cut", "weight": 0.82, "label": "power-disconnection threat" },
+    { "phrase": "light cut", "weight": 0.80, "label": "power-disconnection threat" },
+    { "phrase": "power cut", "weight": 0.80, "label": "power-disconnection threat" },
+    { "phrase": "disconnection", "weight": 0.75, "label": "service-disconnection threat" },
+    { "phrase": "challan pending", "weight": 0.72, "label": "e-challan penalty threat" },
     { "phrase": "illegal complaints", "weight": 0.75, "label": "legal/police threat" },
     { "phrase": "digital arrest", "weight": 0.95, "label": "digital-arrest coercion" },
     { "phrase": "arrest warrant", "weight": 0.92, "label": "arrest-warrant threat" },

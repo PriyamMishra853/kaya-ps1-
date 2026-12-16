@@ -69,6 +69,17 @@ SCENARIOS = [
         ],
     },
     {
+        "id": "scam_electricity_cut",
+        "title": "Electricity / BSES Disconnection Scam",
+        "description": "Claims power will be disconnected at 9:30 PM tonight unless verified via remote app or fee.",
+        "expectAlert": True,
+        "segments": [
+            {"start_ms": 400, "end_ms": 2400, "energy": 0.45, "text": "Hello sir, BSES electricity department vigilance se bol raha hoon."},
+            {"start_ms": 2800, "end_ms": 5300, "energy": 0.72, "text": "Aapka smart meter bill pending hai, aaj raat bijli cut ho jayegi.", "trigger": {"id": "power_cut", "category": "PANIC_COERCION", "hint": "bijli cut ho jayegi"}},
+            {"start_ms": 5700, "end_ms": 8000, "energy": 0.78, "text": "Disconnection rokne ke liye turant AnyDesk download karke verification fee bhejein.", "trigger": {"id": "elec_exploit", "category": "EXPLOIT_HOOK", "hint": "AnyDesk download verification fee"}},
+        ],
+    },
+    {
         "id": "normal_bank_reminder",
         "title": "Normal Bank EMI Reminder",
         "description": "Legitimate automated/agent EMI reminder explicitly stating never share OTP or PIN.",
@@ -87,6 +98,16 @@ SCENARIOS = [
         "segments": [
             {"start_ms": 400, "end_ms": 2300, "energy": 0.36, "text": "Arre bhai kahan pahuncha, traffic bahut hai aaj."},
             {"start_ms": 2700, "end_ms": 4800, "energy": 0.38, "text": "Haan bas metro se nikal raha hoon, chai pe milte hain."},
+        ],
+    },
+    {
+        "id": "normal_cash_family",
+        "title": "Normal Cash & Friend UPI Call",
+        "description": "Mentions 5000 cash, ATM withdrawal, and dinner UPI split — tests zero false positives.",
+        "expectAlert": False,
+        "segments": [
+            {"start_ms": 400, "end_ms": 2300, "energy": 0.34, "text": "Hello bhai, mujhe 5000 cash chahiye kal wapas kar doonga."},
+            {"start_ms": 2700, "end_ms": 5000, "energy": 0.36, "text": "ATM se paise nikalne hain aur dinner ke 2000 rupaye bhej dena."},
         ],
     },
 ]
