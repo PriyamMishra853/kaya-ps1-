@@ -89,4 +89,37 @@ class VadSegmenterAndStressTest {
             burstFeatures.stressScore > calmFeatures.stressScore
         )
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `dead mic or static hiss never emits spurious chunks to ASR`() = runTest {
+        val segmenter = VadSegmenter(
+            vadProcessor = EnergyZcrVadProcessor(speechMarginDb = 8f),
+            ringBuffer = PcmRingBuffer(),
+            speechThreshold = 0.35f,
+            preRollFrames = 4,
+            strideFrames = 8,
+            maxWindowFrames = 32,
+            hangoverFrames = 5
+        )
+        val chunks = mutableListOf<SpeechChunk>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            segmenter.speechChunks.collect { chunks.add(it) }
+        }
+
+        // Feed 90 frames (~2.8s) of digital mute / very faint static (peak <= 25 PCM < 0.010f)
+        repeat(90) { idx ->
+            val silentOrHiss = ShortArray(AudioConstants.FRAME_SAMPLES) { s -> ((s % 25) - 12).toShort() }
+            segmenter.processFrame(
+                AudioFrame(
+                    samples = silentOrHiss,
+                    relativeMs = idx * AudioConstants.FRAME_DURATION_MS,
+                    capturedAtNanos = idx * 32_000_000L,
+                    frameIndex = idx.toLong()
+                )
+            )
+        }
+        job.cancel()
+        assertEquals("Dead mic / faint static must emit 0 ASR chunks", 0, chunks.size)
+    }
 }

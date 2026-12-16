@@ -123,7 +123,7 @@ object HinglishNormalizer {
     )
 
     private val HALLUCINATED_FILLER_REGEX = Regex(
-        """^(?:thank\s+you(?:\s+very\s+much)?|thanks\s+for\s+watching|you|the|bye+|okay\.?|[.\s,!?-]+)$""",
+        """^(?:(?:thank\s+you(?:\s+very\s+much)?|thanks\s+for\s+watching|you|the|bye+|okay)[.\s,!?-]*|[.\s,!?-]+)$""",
         RegexOption.IGNORE_CASE
     )
 
