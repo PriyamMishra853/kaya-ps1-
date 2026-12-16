@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,13 +17,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 class MainActivity : ComponentActivity() {
 
@@ -31,7 +34,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         orchestrator = ShieldRuntime.get(this)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                Color(0xFFF4F6FA).toArgb(),
+                Color(0xFFF4F6FA).toArgb()
+            )
+        )
 
         setContent {
             val state by orchestrator.uiState.collectAsState()
@@ -68,8 +76,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Scaffold { innerPadding ->
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Color(0xFF1D4ED8),
+                    background = Color(0xFFF4F6FA),
+                    surface = Color(0xFFFFFFFF),
+                    onPrimary = Color.White,
+                    onBackground = Color(0xFF0F172A),
+                    onSurface = Color(0xFF0F172A)
+                )
+            ) {
+                Scaffold(containerColor = Color(0xFFF4F6FA)) { innerPadding ->
                     ShieldDashboardScreen(
                         state = state,
                         pickedContactPhone = pickedContactPhone,

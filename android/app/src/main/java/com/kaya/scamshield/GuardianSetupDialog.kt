@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
 /**
- * Strictly skippable Guardian Setup wizard for protecting children and elderly parents.
- * Sends cellular-only offline SMS alerts (zero cloud, zero internet permissions).
+ * Crisp Light-Theme, strictly skippable Guardian Setup wizard for children and elderly parents.
+ * Opens pre-filled offline SMS via ACTION_SENDTO (zero SEND_SMS / INTERNET permissions).
  */
 @Composable
 fun GuardianSetupDialog(
@@ -70,8 +70,8 @@ fun GuardianSetupDialog(
 
     Dialog(onDismissRequest = onSkip) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
-            border = BorderStroke(1.dp, Color(0xFF233252)),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
             shape = RoundedCornerShape(20.dp)
         ) {
             Column(
@@ -83,35 +83,38 @@ fun GuardianSetupDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = Color(0xFF10B981)
+                            tint = Color(0xFF059669)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Guardian Mode Setup",
-                                color = Color(0xFFF8FAFC),
+                                text = "Guardian Mode",
+                                color = Color(0xFF0F172A),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Optional offline SMS safety net",
-                                color = Color(0xFF94A3B8),
+                                text = "Optional offline family SMS safety net",
+                                color = Color(0xFF64748B),
                                 fontSize = 11.sp
                             )
                         }
                     }
                     TextButton(onClick = onSkip) {
-                        Text("Skip for Now", color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
+                        Text("Skip for Now", color = Color(0xFF475569), fontWeight = FontWeight.SemiBold)
                     }
                 }
 
                 Text(
                     text = "Who uses this phone?",
-                    color = Color(0xFFCBD5E1),
+                    color = Color(0xFF334155),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -120,7 +123,7 @@ fun GuardianSetupDialog(
                         FilterChip(
                             selected = profile == entry,
                             onClick = { profile = entry },
-                            label = { Text(entry.label, fontSize = 11.sp) }
+                            label = { Text(entry.label, fontSize = 11.sp, maxLines = 1) }
                         )
                     }
                 }
@@ -154,7 +157,7 @@ fun GuardianSetupDialog(
                 if (!phoneValid) {
                     Text(
                         text = "Enter a valid 10-digit Indian mobile number (e.g. 9876543210 or +919876543210)",
-                        color = Color(0xFFF87171),
+                        color = Color(0xFFDC2626),
                         fontSize = 11.sp
                     )
                 }
@@ -166,14 +169,14 @@ fun GuardianSetupDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Auto-Send Offline SMS Alert",
-                            color = Color(0xFFF8FAFC),
+                            text = "Offline SMS Alert on High-Risk",
+                            color = Color(0xFF0F172A),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Max 1 SMS per call / 5-min cooldown. Zero transcript or audio shared.",
-                            color = Color(0xFF94A3B8),
+                            text = "Max 1 alert per call / 5-min cooldown. Zero audio or transcript shared.",
+                            color = Color(0xFF64748B),
                             fontSize = 11.sp
                         )
                     }
@@ -188,18 +191,10 @@ fun GuardianSetupDialog(
                     )
                 }
 
-                if (autoSms && !hasSmsPermission) {
-                    Text(
-                        text = "Opens your offline Messages app pre-filled with the alert (Play Protect safe).",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 11.sp
-                    )
-                }
-
                 statusMessage?.let { msg ->
                     Text(
                         text = msg,
-                        color = Color(0xFF34D399),
+                        color = Color(0xFF059669),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -224,7 +219,7 @@ fun GuardianSetupDialog(
                         enabled = canEnableSms,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Send Test SMS", fontSize = 12.sp)
+                        Text("Test SMS", fontSize = 12.sp)
                     }
                     Button(
                         onClick = {
@@ -238,10 +233,10 @@ fun GuardianSetupDialog(
                                 )
                             )
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Save Setup", color = Color(0xFF04120E), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Save", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
 
@@ -250,7 +245,7 @@ fun GuardianSetupDialog(
                     Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF64748B))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Uses cellular SMS only — app still holds 0 INTERNET permissions.",
+                        text = "Opens offline Messages pre-filled (0 INTERNET & 0 SEND_SMS perms).",
                         color = Color(0xFF64748B),
                         fontSize = 10.sp
                     )

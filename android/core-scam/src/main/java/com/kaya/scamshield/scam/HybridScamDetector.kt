@@ -75,7 +75,7 @@ class HybridScamDetector(
             val s1Turn = maxOf(t1.impersonationScore, if (t1.isNegated) 0f else t2.impersonation)
             val s2Turn = maxOf(t1.panicScore, if (t1.isNegated) 0f else t2.panicCoercion)
             val s3Turn = if (t1.isNegated) 0f else maxOf(t1.exploitScore, t2.exploitHook)
-            val benignTurn = maxOf(t1.benignScore, if (t1.isNegated) 0.88f else t2.benignAdvisory * 0.65f)
+            val benignTurn = if (t1.isNegated) maxOf(t1.benignScore, 0.88f) else t1.benignScore
 
             snapshot = stateMachine.recordAndEvaluate(
                 timestampMs = timestampMs,

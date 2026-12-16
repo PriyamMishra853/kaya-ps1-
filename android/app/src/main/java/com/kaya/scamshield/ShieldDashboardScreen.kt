@@ -64,15 +64,24 @@ import com.kaya.scamshield.audio.LiveMicSourcePreference
 import com.kaya.scamshield.scam.RiskLevel
 import com.kaya.scamshield.scam.TacticStage
 
-private val BgCanvas = Color(0xFF0A101D)
-private val CardSurface = Color(0xFF131C31)
-private val CardBorder = Color(0xFF233252)
-private val SafeEmerald = Color(0xFF10B981)
-private val CautionAmber = Color(0xFFF59E0B)
-private val DangerCrimson = Color(0xFFEF4444)
-private val AccentCyan = Color(0xFF22D3EE)
-private val TextPrimary = Color(0xFFF8FAFC)
-private val TextMuted = Color(0xFF94A3B8)
+// Clean Light Color Palette
+private val BgCanvas = Color(0xFFF4F6FA)
+private val CardSurface = Color(0xFFFFFFFF)
+private val SubtleSurface = Color(0xFFF1F5F9)
+private val CardBorder = Color(0xFFE2E8F0)
+private val BrandBlue = Color(0xFF1D4ED8)
+private val SafeEmerald = Color(0xFF059669)
+private val SafeBg = Color(0xFFECFDF5)
+private val SafeBorder = Color(0xFFA7F3D0)
+private val CautionAmber = Color(0xFFD97706)
+private val CautionBg = Color(0xFFFFFBEB)
+private val CautionBorder = Color(0xFFFDE68A)
+private val DangerCrimson = Color(0xFFDC2626)
+private val DangerBg = Color(0xFFFEF2F2)
+private val DangerBorder = Color(0xFFFECACA)
+private val TextPrimary = Color(0xFF0F172A)
+private val TextSecondary = Color(0xFF475569)
+private val TextMuted = Color(0xFF64748B)
 
 @Composable
 fun ShieldDashboardScreen(
@@ -186,102 +195,107 @@ private fun TopHeaderBar(
     state: ShieldUiState,
     onOpenGuardianSetup: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.weight(1f)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    color = SafeEmerald.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, SafeEmerald.copy(alpha = 0.45f))
+            Surface(
+                color = SafeBg,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, SafeBorder)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Security,
+                    contentDescription = null,
+                    tint = SafeEmerald,
+                    modifier = Modifier
+                        .padding(7.dp)
+                        .size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "Live Scam-Call Shield",
+                    color = TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "On-Device Hinglish Call Guard",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(
+                modifier = Modifier.clickable(onClick = onOpenGuardianSetup),
+                shape = RoundedCornerShape(18.dp),
+                color = if (state.guardianConfig.isConfigured) SafeBg else CardSurface,
+                border = BorderStroke(1.dp, if (state.guardianConfig.isConfigured) SafeBorder else CardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Security,
+                        imageVector = Icons.Default.Shield,
                         contentDescription = null,
-                        tint = SafeEmerald,
-                        modifier = Modifier
-                            .padding(7.dp)
-                            .size(20.dp)
+                        tint = if (state.guardianConfig.isConfigured) SafeEmerald else BrandBlue,
+                        modifier = Modifier.size(12.dp)
                     )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Live Scam-Call Shield",
+                        text = if (state.guardianConfig.isConfigured) "Guardian ON" else "Guardian",
                         color = TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "100% On-Device Hinglish Call Guard",
-                        color = TextMuted,
-                        fontSize = 11.sp
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (state.privacyAudit.zeroInternetPermission) SafeBg else DangerBg,
+                border = BorderStroke(1.dp, if (state.privacyAudit.zeroInternetPermission) SafeBorder else DangerBorder)
             ) {
-                Surface(
-                    modifier = Modifier.clickable(onClick = onOpenGuardianSetup),
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (state.guardianConfig.isConfigured) Color(0xFF064E3B) else Color(0xFF1E293B),
-                    border = BorderStroke(
-                        1.dp,
-                        if (state.guardianConfig.isConfigured) SafeEmerald else CardBorder
-                    )
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = if (state.guardianConfig.isConfigured) SafeEmerald else AccentCyan,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (state.guardianConfig.isConfigured) "Guardian ON" else "Guardian",
-                            color = TextPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (state.privacyAudit.zeroInternetPermission) Color(0xFF064E3B) else Color(0xFF7F1D1D),
-                    border = BorderStroke(
-                        1.dp,
-                        if (state.privacyAudit.zeroInternetPermission) SafeEmerald else DangerCrimson
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = if (state.privacyAudit.zeroInternetPermission) SafeEmerald else DangerCrimson,
+                        modifier = Modifier.size(12.dp)
                     )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = null,
-                            tint = if (state.privacyAudit.zeroInternetPermission) SafeEmerald else DangerCrimson,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (state.privacyAudit.zeroInternetPermission) "OFFLINE" else "NET!",
-                            color = TextPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (state.privacyAudit.zeroInternetPermission) "0 NET" else "NET!",
+                        color = if (state.privacyAudit.zeroInternetPermission) SafeEmerald else DangerCrimson,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
@@ -296,13 +310,13 @@ private fun PermissionsCard(
     onRequestNotif: () -> Unit
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = CardSurface),
-        border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = CautionBg),
+        border = BorderStroke(1.dp, CautionBorder),
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Permissions Needed for Live Call Shield",
+                text = "Permissions Needed for Live Protection",
                 color = CautionAmber,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
@@ -310,17 +324,17 @@ private fun PermissionsCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 if (!state.hasMicPermission) {
                     OutlinedButton(onClick = onRequestMic, modifier = Modifier.weight(1f)) {
-                        Text("Grant Mic", fontSize = 11.sp, color = TextPrimary)
+                        Text("Grant Mic", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
                 if (!state.hasOverlayPermission) {
                     OutlinedButton(onClick = onRequestOverlay, modifier = Modifier.weight(1f)) {
-                        Text("Allow Overlay", fontSize = 11.sp, color = TextPrimary)
+                        Text("Allow Overlay", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
                 if (!state.hasNotificationPermission) {
                     OutlinedButton(onClick = onRequestNotif, modifier = Modifier.weight(1f)) {
-                        Text("Allow Alerts", fontSize = 11.sp, color = TextPrimary)
+                        Text("Allow Alerts", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
             }
@@ -336,12 +350,23 @@ private fun RiskVerdictHeroCard(
 ) {
     val bgColor by animateColorAsState(
         targetValue = when {
-            state.riskLevel == RiskLevel.HIGH_RISK -> Color(0xFF450A0A)
-            state.riskLevel == RiskLevel.CAUTION -> Color(0xFF451A03)
-            state.deadMicDetected -> Color(0xFF2D1E07)
-            else -> Color(0xFF062E24)
+            state.riskLevel == RiskLevel.HIGH_RISK -> DangerBg
+            state.riskLevel == RiskLevel.CAUTION -> CautionBg
+            state.deadMicDetected -> CautionBg
+            state.isShieldActive -> SafeBg
+            else -> CardSurface
         },
         label = "riskBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            state.riskLevel == RiskLevel.HIGH_RISK -> DangerBorder
+            state.riskLevel == RiskLevel.CAUTION -> CautionBorder
+            state.deadMicDetected -> CautionBorder
+            state.isShieldActive -> SafeBorder
+            else -> CardBorder
+        },
+        label = "riskBorder"
     )
     val accentColor by animateColorAsState(
         targetValue = when {
@@ -355,7 +380,8 @@ private fun RiskVerdictHeroCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = bgColor),
-        border = BorderStroke(1.5.dp, accentColor),
+        border = BorderStroke(1.2.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -364,7 +390,10 @@ private fun RiskVerdictHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         imageVector = if (state.riskLevel == RiskLevel.SAFE && !state.deadMicDetected) {
                             Icons.Default.CheckCircle
@@ -373,7 +402,7 @@ private fun RiskVerdictHeroCard(
                         },
                         contentDescription = null,
                         tint = accentColor,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -385,8 +414,10 @@ private fun RiskVerdictHeroCard(
                             else -> "SHIELD READY"
                         },
                         color = accentColor,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -395,21 +426,22 @@ private fun RiskVerdictHeroCard(
                 } ?: "${(state.riskScore * 100).toInt()}% risk"
 
                 Surface(
-                    color = accentColor.copy(alpha = 0.2f),
+                    color = accentColor.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
                         text = badgeText,
-                        color = TextPrimary,
+                        color = accentColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            // Live Voice Line / Low-Mid-High Pitch Visualizer
             VoiceWaveformVisualizer(
                 isActive = state.isShieldActive,
                 deadMicDetected = state.deadMicDetected,
@@ -420,12 +452,11 @@ private fun RiskVerdictHeroCard(
                 riskLevel = state.riskLevel
             )
 
-            // Dead-Mic instant remediation bar
             if (state.deadMicDetected && state.isShieldActive) {
                 Surface(
-                    color = Color(0x66451A03),
+                    color = Color.White,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.6f))
+                    border = BorderStroke(1.dp, CautionBorder)
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
@@ -433,29 +464,25 @@ private fun RiskVerdictHeroCard(
                     ) {
                         Text(
                             text = state.audioHealthDetail,
-                            color = Color(0xFFFDE68A),
+                            color = Color(0xFF92400E),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Try switching capture source:",
-                            color = TextMuted,
-                            fontSize = 10.sp
                         )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(
-                                LiveMicSourcePreference.VOICE_COMMUNICATION,
                                 LiveMicSourcePreference.CAMCORDER,
                                 LiveMicSourcePreference.MIC,
-                                LiveMicSourcePreference.VOICE_RECOGNITION
+                                LiveMicSourcePreference.VOICE_RECOGNITION,
+                                LiveMicSourcePreference.UNPROCESSED,
+                                LiveMicSourcePreference.VOICE_COMMUNICATION
                             ).forEach { pref ->
                                 val picked = state.selectedMicSource == pref
                                 Surface(
                                     modifier = Modifier.clickable { onSelectMicSource(pref) },
-                                    color = if (picked) CautionAmber.copy(alpha = 0.28f) else Color(0xFF0F172A),
+                                    color = if (picked) CautionBg else SubtleSurface,
                                     shape = RoundedCornerShape(8.dp),
                                     border = BorderStroke(1.dp, if (picked) CautionAmber else CardBorder)
                                 ) {
@@ -464,6 +491,7 @@ private fun RiskVerdictHeroCard(
                                         color = TextPrimary,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -473,24 +501,22 @@ private fun RiskVerdictHeroCard(
                 }
             }
 
-            // Actionable 1-line explanation
             Text(
                 text = state.oneLineReason,
                 color = TextPrimary,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
 
             state.guardianStatusMessage?.let { msg ->
                 Text(
                     text = msg,
-                    color = AccentCyan,
+                    color = BrandBlue,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
 
-            // 3-Stage Tactic Escalation Stepper
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -507,13 +533,13 @@ private fun RiskVerdictHeroCard(
                 ) {
                     state.matchedTriggers.forEach { trigger ->
                         Surface(
-                            color = Color.Black.copy(alpha = 0.35f),
+                            color = Color.White,
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
+                            border = BorderStroke(1.dp, borderColor)
                         ) {
                             Text(
                                 text = trigger.uppercase(),
-                                color = TextPrimary,
+                                color = accentColor,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -530,15 +556,15 @@ private fun RiskVerdictHeroCard(
 private fun TacticStagePill(label: String, active: Boolean, activeColor: Color, modifier: Modifier) {
     Surface(
         modifier = modifier,
-        color = if (active) activeColor.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.25f),
+        color = if (active) activeColor.copy(alpha = 0.14f) else SubtleSurface,
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, if (active) activeColor else CardBorder)
     ) {
         Text(
             text = label,
-            color = if (active) TextPrimary else TextMuted,
+            color = if (active) activeColor else TextMuted,
             fontSize = 10.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -565,71 +591,80 @@ private fun ControlModeCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         border = BorderStroke(1.dp, CardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                color = SubtleSurface,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                ModeChip(
-                    title = "Live Call Shield",
-                    selected = state.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE,
-                    onClick = { onSelectMode(ShieldOperatingMode.LIVE_SPEAKERPHONE) },
-                    modifier = Modifier.weight(1f)
-                )
-                ModeChip(
-                    title = "Demo Calls (Test)",
-                    selected = state.mode == ShieldOperatingMode.DETERMINISTIC_DEMO,
-                    onClick = { onSelectMode(ShieldOperatingMode.DETERMINISTIC_DEMO) },
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ModeChip(
+                        title = "Live Call Shield",
+                        selected = state.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE,
+                        onClick = { onSelectMode(ShieldOperatingMode.LIVE_SPEAKERPHONE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModeChip(
+                        title = "Demo Calls (Test)",
+                        selected = state.mode == ShieldOperatingMode.DETERMINISTIC_DEMO,
+                        onClick = { onSelectMode(ShieldOperatingMode.DETERMINISTIC_DEMO) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             if (state.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE) {
                 if (state.isTelephonyCallActive) {
                     Surface(
-                        color = Color(0xFF172554),
+                        color = Color(0xFFEFF6FF),
                         shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color(0xFF3B82F6))
+                        border = BorderStroke(1.dp, Color(0xFFBFDBFE))
                     ) {
                         Text(
-                            text = "Phone call active — keep Speakerphone ON so the mic captures the caller cleanly (hardware AEC is disabled).",
-                            color = Color(0xFFBFDBFE),
+                            text = "Active call detected — keep Speakerphone ON. App auto-probes available mic paths cleanly.",
+                            color = Color(0xFF1E40AF),
                             fontSize = 11.sp,
                             modifier = Modifier.padding(8.dp)
                         )
                     }
                 } else {
                     Text(
-                        text = "Turn on Speakerphone during a phone or VoIP call and tap below. Works 100% offline.",
-                        color = TextMuted,
+                        text = "Put your call on Speakerphone and tap below. All audio stays strictly on your phone.",
+                        color = TextSecondary,
                         fontSize = 12.sp
                     )
                 }
 
-                // Compact Hinglish ASR Language + Mic Source Quick-Tuner
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("ASR Language:", color = TextMuted, fontSize = 11.sp)
+                    Text("Speech Model:", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("" to "Auto", "en" to "EN", "hi" to "HI").forEach { (code, label) ->
+                        listOf("en" to "Hinglish (EN)", "hi" to "Hindi", "" to "Auto").forEach { (code, label) ->
                             val selected = state.asrLanguageCode == code
                             Surface(
                                 modifier = Modifier.clickable { onSelectAsrLanguage(code) },
-                                color = if (selected) AccentCyan.copy(alpha = 0.2f) else Color(0xFF0F172A),
+                                color = if (selected) Color(0xFFEFF6FF) else SubtleSurface,
                                 shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, if (selected) AccentCyan else CardBorder)
+                                border = BorderStroke(1.dp, if (selected) BrandBlue else CardBorder)
                             ) {
                                 Text(
                                     text = label,
-                                    color = TextPrimary,
+                                    color = if (selected) BrandBlue else TextSecondary,
                                     fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -649,19 +684,18 @@ private fun ControlModeCard(
                     Icon(
                         imageVector = if (state.isShieldActive) Icons.Default.Stop else Icons.Default.Call,
                         contentDescription = null,
-                        tint = if (state.isShieldActive) Color.White else Color(0xFF04120E),
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (state.isShieldActive) "Stop & Wipe Live Shield" else "Activate Live Call Shield",
-                        color = if (state.isShieldActive) Color.White else Color(0xFF04120E),
-                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
                 }
 
-                // Mic fallback strip always reachable if needed
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -672,14 +706,16 @@ private fun ControlModeCard(
                         val picked = state.selectedMicSource == pref
                         Surface(
                             modifier = Modifier.clickable { onSelectMicSource(pref) },
-                            color = if (picked) Color(0xFF1D4ED8).copy(alpha = 0.35f) else Color(0xFF0F172A),
+                            color = if (picked) Color(0xFFEFF6FF) else SubtleSurface,
                             shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (picked) Color(0xFF60A5FA) else CardBorder)
+                            border = BorderStroke(1.dp, if (picked) BrandBlue else CardBorder)
                         ) {
                             Text(
                                 text = pref.displayName,
-                                color = TextPrimary,
+                                color = if (picked) BrandBlue else TextSecondary,
                                 fontSize = 10.sp,
+                                fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -687,8 +723,8 @@ private fun ControlModeCard(
                 }
             } else {
                 Text(
-                    text = "Pick any offline recorded call scenario to test detection:",
-                    color = TextMuted,
+                    text = "Select any offline call scenario to test live Hinglish scam detection:",
+                    color = TextSecondary,
                     fontSize = 12.sp
                 )
 
@@ -696,13 +732,14 @@ private fun ControlModeCard(
                     state.scenarios.forEach { sc ->
                         val selected = sc.id == state.selectedScenarioId
                         val badgeColor = if (sc.expectAlert) DangerCrimson else SafeEmerald
+                        val badgeBg = if (sc.expectAlert) DangerBg else SafeBg
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelectScenario(sc.id) },
-                            color = if (selected) Color(0xFF1E293B) else Color(0xFF0F172A),
+                            color = if (selected) Color(0xFFEFF6FF) else SubtleSurface,
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, if (selected) Color(0xFF38BDF8) else CardBorder)
+                            border = BorderStroke(1.dp, if (selected) BrandBlue else CardBorder)
                         ) {
                             Row(
                                 modifier = Modifier.padding(10.dp),
@@ -711,11 +748,11 @@ private fun ControlModeCard(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(sc.title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(sc.description, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(sc.description, color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Surface(
-                                    color = badgeColor.copy(alpha = 0.2f),
+                                    color = badgeBg,
                                     shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
@@ -736,7 +773,7 @@ private fun ControlModeCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Play Call Audio on Speaker", color = TextMuted, fontSize = 12.sp)
+                    Text("Play Call Audio on Speaker", color = TextSecondary, fontSize = 12.sp)
                     Switch(checked = state.playDemoAudioAloud, onCheckedChange = onTogglePlayAloud)
                 }
 
@@ -745,23 +782,24 @@ private fun ControlModeCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Use On-Device Whisper AI on Demo", color = TextMuted, fontSize = 12.sp)
+                    Text("Use Whisper AI on Demo WAV", color = TextSecondary, fontSize = 12.sp)
                     Switch(checked = state.useWhisperOnDemoWav, onCheckedChange = onToggleWhisperDemo)
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = onStartDemo,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (state.isShieldActive) "Restart Selected Demo" else "Play & Test Selected Call",
+                            color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -780,16 +818,18 @@ private fun ControlModeCard(
 private fun ModeChip(title: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) Color(0xFF1D4ED8) else Color(0xFF0F172A),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (selected) Color(0xFF60A5FA) else CardBorder)
+        color = if (selected) CardSurface else Color.Transparent,
+        shape = RoundedCornerShape(9.dp),
+        border = if (selected) BorderStroke(1.dp, CardBorder) else null,
+        shadowElevation = if (selected) 1.dp else 0.dp
     ) {
-        Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
             Text(
                 text = title,
-                color = TextPrimary,
+                color = if (selected) BrandBlue else TextSecondary,
                 fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
             )
         }
     }
@@ -801,6 +841,7 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         border = BorderStroke(1.dp, CardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -832,44 +873,39 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
                 state.transcriptEntries.forEach { entry ->
                     val flagged = entry.matchedTriggers.isNotEmpty()
                     Surface(
-                        color = if (flagged) Color(0x33EF4444) else Color(0xFF0F172A),
+                        color = if (flagged) DangerBg else SubtleSurface,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (flagged) DangerCrimson.copy(alpha = 0.5f) else CardBorder),
+                        border = BorderStroke(1.dp, if (flagged) DangerBorder else CardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(if (flagged) DangerCrimson else SafeEmerald)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "${entry.timestampMs}ms",
-                                        color = TextMuted,
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (flagged) DangerCrimson else SafeEmerald)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "${entry.timestampMs}ms",
+                                    color = TextMuted,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
                             }
                             Text(text = entry.text, color = TextPrimary, fontSize = 13.sp)
                             if (flagged) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     entry.matchedTriggers.forEach { trig ->
                                         Surface(
-                                            color = DangerCrimson.copy(alpha = 0.25f),
-                                            shape = RoundedCornerShape(6.dp)
+                                            color = Color.White,
+                                            shape = RoundedCornerShape(6.dp),
+                                            border = BorderStroke(1.dp, DangerBorder)
                                         ) {
                                             Text(
                                                 text = trig.uppercase(),
-                                                color = Color(0xFFFCA5A5),
+                                                color = DangerCrimson,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -931,16 +967,16 @@ private fun ExpandableDiagnosticsCard(
                     if (state.thermalThrottled) {
                         Text("THERMAL THROTTLE ACTIVE", color = CautionAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("Audio: ${state.audioHealthDetail}", color = TextMuted, fontSize = 11.sp)
-                    Text("ASR: ${state.asrHealthDetail}", color = TextMuted, fontSize = 11.sp)
+                    Text("Audio: ${state.audioHealthDetail}", color = TextSecondary, fontSize = 11.sp)
+                    Text("ASR: ${state.asrHealthDetail}", color = TextSecondary, fontSize = 11.sp)
                     Text(
-                        text = "Privacy: 0 network permissions • Cellular-only Guardian SMS (${if (state.guardianConfig.isConfigured) "ON" else "OFF"})",
-                        color = TextMuted,
+                        text = "Privacy: 0 INTERNET & 0 SEND_SMS perms • Guardian (${if (state.guardianConfig.isConfigured) "ON" else "OFF"})",
+                        color = TextSecondary,
                         fontSize = 11.sp
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("VAD", color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(52.dp))
+                        Text("VAD", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(52.dp))
                         LinearProgressIndicator(
                             progress = { state.vadSpeechProb.coerceIn(0f, 1f) },
                             modifier = Modifier
@@ -948,11 +984,11 @@ private fun ExpandableDiagnosticsCard(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(4.dp)),
                             color = SafeEmerald,
-                            trackColor = Color(0xFF1E293B)
+                            trackColor = SubtleSurface
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Stress", color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(52.dp))
+                        Text("Stress", color = TextSecondary, fontSize = 11.sp, modifier = Modifier.width(52.dp))
                         LinearProgressIndicator(
                             progress = { state.acousticStress.coerceIn(0f, 1f) },
                             modifier = Modifier
@@ -960,7 +996,7 @@ private fun ExpandableDiagnosticsCard(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(4.dp)),
                             color = CautionAmber,
-                            trackColor = Color(0xFF1E293B)
+                            trackColor = SubtleSurface
                         )
                     }
 
@@ -973,7 +1009,7 @@ private fun ExpandableDiagnosticsCard(
                             Text("Measured Alert Latency (< 3000ms SLA)", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = "Clear",
-                                color = AccentCyan,
+                                color = BrandBlue,
                                 fontSize = 11.sp,
                                 modifier = Modifier.clickable(onClick = onClearBenchmarks)
                             )
@@ -983,7 +1019,7 @@ private fun ExpandableDiagnosticsCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("${m.scenarioId} (${m.triggerId})", color = TextMuted, fontSize = 11.sp)
+                                Text("${m.scenarioId} (${m.triggerId})", color = TextSecondary, fontSize = 11.sp)
                                 Text(
                                     text = "${m.latencyMs} ms • ${if (m.withinSla) "PASS" else "FAIL"}",
                                     color = if (m.withinSla) SafeEmerald else DangerCrimson,

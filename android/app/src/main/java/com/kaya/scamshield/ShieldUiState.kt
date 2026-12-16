@@ -49,7 +49,7 @@ data class ShieldUiState(
     val deadMicDetected: Boolean = false,
     val audioSourceName: String = "AUTO",
     val selectedMicSource: LiveMicSourcePreference = LiveMicSourcePreference.AUTO,
-    val asrLanguageCode: String = "",
+    val asrLanguageCode: String = "en",
     val isTelephonyCallActive: Boolean = false,
     val audioHealthDetail: String = "Idle",
     val asrHealthDetail: String = "Idle",

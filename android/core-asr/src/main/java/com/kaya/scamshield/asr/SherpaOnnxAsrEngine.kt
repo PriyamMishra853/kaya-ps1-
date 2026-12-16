@@ -115,7 +115,20 @@ class SherpaOnnxAsrEngine(
 
         val decodeResult = withContext(inferenceDispatcher) {
             val tStart = nanoClock()
-            val floatSamples = FloatArray(pcm16k.size) { idx -> pcm16k[idx] / 32768.0f }
+            var peak = 0f
+            val floatSamples = FloatArray(pcm16k.size) { idx ->
+                val v = pcm16k[idx] / 32768.0f
+                val a = kotlin.math.abs(v)
+                if (a > peak) peak = a
+                v
+            }
+            // Gentle soft-AGC boost for quiet speakerphone speech before Whisper Tiny
+            if (peak in 0.008f..0.38f) {
+                val gain = (0.65f / peak).coerceAtMost(6.5f)
+                for (i in floatSamples.indices) {
+                    floatSamples[i] = (floatSamples[i] * gain).coerceIn(-1f, 1f)
+                }
+            }
 
             val stream = activeRecognizer.createStream()
             val text = try {
