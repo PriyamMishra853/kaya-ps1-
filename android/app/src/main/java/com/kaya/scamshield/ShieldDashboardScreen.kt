@@ -91,8 +91,6 @@ fun ShieldDashboardScreen(
     onRequestOverlayPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestPhonePermission: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenAppInfoSettings: () -> Unit,
     onRequestSmsPermission: () -> Unit,
     onPickContact: () -> Unit,
     onOpenGuardianSetup: () -> Unit,
@@ -139,21 +137,14 @@ fun ShieldDashboardScreen(
                 TopHeaderBar(state = state, onOpenGuardianSetup = onOpenGuardianSetup)
             }
 
-            if (!state.hasMicPermission ||
-                !state.hasOverlayPermission ||
-                !state.hasNotificationPermission ||
-                !state.hasPhonePermission ||
-                !state.hasAccessibilityAudioPermission
-            ) {
+            if (!state.hasMicPermission || !state.hasOverlayPermission || !state.hasNotificationPermission || !state.hasPhonePermission) {
                 item {
                     PermissionsCard(
                         state = state,
                         onRequestMic = onRequestMicPermission,
                         onRequestOverlay = onRequestOverlayPermission,
                         onRequestNotif = onRequestNotificationPermission,
-                        onRequestPhone = onRequestPhonePermission,
-                        onOpenAccessibility = onOpenAccessibilitySettings,
-                        onOpenAppInfo = onOpenAppInfoSettings
+                        onRequestPhone = onRequestPhonePermission
                     )
                 }
             }
@@ -161,9 +152,7 @@ fun ShieldDashboardScreen(
             item {
                 RiskVerdictHeroCard(
                     state = state,
-                    onSelectMicSource = onSelectMicSource,
-                    onOpenAccessibility = onOpenAccessibilitySettings,
-                    onOpenAppInfo = onOpenAppInfoSettings
+                    onSelectMicSource = onSelectMicSource
                 )
             }
 
@@ -322,9 +311,7 @@ private fun PermissionsCard(
     onRequestMic: () -> Unit,
     onRequestOverlay: () -> Unit,
     onRequestNotif: () -> Unit,
-    onRequestPhone: () -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onOpenAppInfo: () -> Unit
+    onRequestPhone: () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = CautionBg),
@@ -363,21 +350,6 @@ private fun PermissionsCard(
                         Text("Allow Alerts", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
-                if (!state.hasAccessibilityAudioPermission) {
-                    OutlinedButton(onClick = onOpenAccessibility) {
-                        Text("Accessibility Audio", fontSize = 11.sp, color = BrandBlue, maxLines = 1)
-                    }
-                    OutlinedButton(onClick = onOpenAppInfo) {
-                        Text("App Info (Unlock)", fontSize = 11.sp, color = TextSecondary, maxLines = 1)
-                    }
-                }
-            }
-            if (!state.hasAccessibilityAudioPermission) {
-                Text(
-                    text = "Android 13–15 call audio tip: If Accessibility switch is greyed out, tap 'App Info (Unlock)' -> ⋮ / bottom 'Allow restricted settings', then tap 'Accessibility Audio' -> Downloaded Apps -> Live Scam-Call Shield.",
-                    color = TextSecondary,
-                    fontSize = 10.sp
-                )
             }
         }
     }
@@ -387,9 +359,7 @@ private fun PermissionsCard(
 @Composable
 private fun RiskVerdictHeroCard(
     state: ShieldUiState,
-    onSelectMicSource: (LiveMicSourcePreference) -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onOpenAppInfo: () -> Unit
+    onSelectMicSource: (LiveMicSourcePreference) -> Unit
 ) {
     val bgColor by animateColorAsState(
         targetValue = when {
@@ -511,19 +481,6 @@ private fun RiskVerdictHeroCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
-                        if (!state.hasAccessibilityAudioPermission) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                OutlinedButton(onClick = onOpenAccessibility) {
-                                    Text("Enable Accessibility Audio", fontSize = 10.sp, color = BrandBlue)
-                                }
-                                OutlinedButton(onClick = onOpenAppInfo) {
-                                    Text("App Info (Restricted)", fontSize = 10.sp, color = TextSecondary)
-                                }
-                            }
-                        }
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1082,7 +1039,7 @@ private fun ExpandableDiagnosticsCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "HAL: ${state.audioModeLabel} • Spk=${if (state.isSpeakerphoneOn) "ON" else "OFF"} • Acc=${if (state.hasAccessibilityAudioPermission) "ON" else "OFF"} • Src=${state.audioSourceName} • OS-Lock=${if (state.isClientSilenced) "YES" else "NO"} • ${state.voiceRmsDb.toInt()} dB",
+                            text = "HAL: ${state.audioModeLabel} • Spk=${if (state.isSpeakerphoneOn) "ON" else "OFF"} • Src=${state.audioSourceName} • OS-Lock=${if (state.isClientSilenced) "YES" else "NO"} • ${state.voiceRmsDb.toInt()} dB",
                             color = if (state.isClientSilenced) DangerCrimson else TextPrimary,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,

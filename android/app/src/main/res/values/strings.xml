@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">Live Scam-Call Shield</string>
-    <string name="accessibility_service_description">Authorizes Android concurrent assistive microphone capture (VOICE_RECOGNITION) during speakerphone and VoIP calls for 100% offline scam warnings. Does not read screen text or send any data off-device.</string>
 </resources>

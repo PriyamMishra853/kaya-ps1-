@@ -71,7 +71,6 @@ data class ShieldUiState(
     val hasOverlayPermission: Boolean = false,
     val hasNotificationPermission: Boolean = true,
     val hasPhonePermission: Boolean = false,
-    val hasAccessibilityAudioPermission: Boolean = false,
     val hasSmsPermission: Boolean = false,
     // Skippable Guardian Mode state
     val guardianConfig: GuardianConfig = GuardianConfig(),
