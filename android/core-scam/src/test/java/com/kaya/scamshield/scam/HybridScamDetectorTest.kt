@@ -117,4 +117,15 @@ class HybridScamDetectorTest {
         assertEquals(RiskLevel.SAFE, freshNormal.riskLevel)
         assertEquals(TacticStage.S0_NEUTRAL, freshNormal.activeStage)
     }
+
+    @Test
+    fun `streaming word-by-word deltas still detect multi-word scam phrases`() = runTest {
+        evalRaw("CBI officer", stress = 0.4f, tsMs = 200L)
+        evalRaw("aapke khilaf", stress = 0.5f, tsMs = 600L)
+        evalRaw("digital", stress = 0.6f, tsMs = 1_000L)
+        val verdict = evalRaw("arrest warrant hai", stress = 0.75f, tsMs = 1_400L)
+
+        assertEquals(RiskLevel.HIGH_RISK, verdict.riskLevel)
+        assertTrue(verdict.oneLineReason.contains("digital-arrest", ignoreCase = true))
+    }
 }

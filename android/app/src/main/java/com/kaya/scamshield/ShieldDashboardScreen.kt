@@ -142,6 +142,10 @@ fun ShieldDashboardScreen(
             }
 
             item {
+                QuickGuideCard()
+            }
+
+            item {
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
@@ -382,7 +386,10 @@ private fun TacticStagePill(label: String, active: Boolean, activeColor: Color, 
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 5.dp)
         )
     }
 }
@@ -409,13 +416,13 @@ private fun ControlModeCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ModeChip(
-                    title = "Stage Demo Harness",
+                    title = "Demo Calls (Test)",
                     selected = state.mode == ShieldOperatingMode.DETERMINISTIC_DEMO,
                     onClick = { onSelectMode(ShieldOperatingMode.DETERMINISTIC_DEMO) },
                     modifier = Modifier.weight(1f)
                 )
                 ModeChip(
-                    title = "Live Speakerphone",
+                    title = "Live Call Shield",
                     selected = state.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE,
                     onClick = { onSelectMode(ShieldOperatingMode.LIVE_SPEAKERPHONE) },
                     modifier = Modifier.weight(1f)
@@ -424,7 +431,7 @@ private fun ControlModeCard(
 
             if (state.mode == ShieldOperatingMode.DETERMINISTIC_DEMO) {
                 Text(
-                    text = "Select Stage Scenario (16kHz PCM + Monotonic SLA Stopwatch):",
+                    text = "Pick any call scenario below to hear and test scam detection:",
                     color = TextMuted,
                     fontSize = 12.sp
                 )
@@ -473,7 +480,7 @@ private fun ControlModeCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Play Demo Audio Aloud", color = TextMuted, fontSize = 12.sp)
+                    Text("Play Call Audio on Speaker", color = TextMuted, fontSize = 12.sp)
                     Switch(checked = state.playDemoAudioAloud, onCheckedChange = onTogglePlayAloud)
                 }
 
@@ -482,7 +489,7 @@ private fun ControlModeCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Use Whisper INT8 on Spoken WAV", color = TextMuted, fontSize = 12.sp)
+                    Text("Use On-Device Whisper AI on Demo", color = TextMuted, fontSize = 12.sp)
                     Switch(checked = state.useWhisperOnDemoWav, onCheckedChange = onToggleWhisperDemo)
                 }
 
@@ -494,7 +501,7 @@ private fun ControlModeCard(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Run Selected Demo")
+                        Text(if (state.isShieldActive) "Restart Selected Demo" else "Play & Test Selected Call")
                     }
                     if (state.isShieldActive) {
                         OutlinedButton(onClick = onStopAndWipe) {
@@ -576,7 +583,7 @@ private fun TelemetryCard(state: ShieldUiState) {
             Text("ASR: ${state.asrHealthDetail}", color = TextMuted, fontSize = 11.sp)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("VAD", color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(44.dp))
+                Text("Voice", color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(52.dp))
                 LinearProgressIndicator(
                     progress = { state.vadSpeechProb.coerceIn(0f, 1f) },
                     modifier = Modifier
@@ -589,7 +596,7 @@ private fun TelemetryCard(state: ShieldUiState) {
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Stress", color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(44.dp))
+                Text("Urgency", color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(52.dp))
                 LinearProgressIndicator(
                     progress = { state.acousticStress.coerceIn(0f, 1f) },
                     modifier = Modifier
@@ -703,6 +710,22 @@ private fun BenchmarkLogCard(state: ShieldUiState, onClear: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickGuideCard() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        border = BorderStroke(1.dp, CardBorder),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("How To Use (3 Easy Steps)", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text("1. Tap 'Allow' buttons above once so the shield can listen and show pop-up alerts.", color = TextMuted, fontSize = 11.5.sp)
+            Text("2. On a suspicious call, switch to 'Live Call Shield' and tap 'Activate Live Call Shield' (uses speakerphone).", color = TextMuted, fontSize = 11.5.sp)
+            Text("3. When the call ends, tap 'Stop & Wipe' — zero audio or text is saved anywhere.", color = TextMuted, fontSize = 11.5.sp)
         }
     }
 }

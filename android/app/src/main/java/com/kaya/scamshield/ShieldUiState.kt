@@ -29,7 +29,7 @@ data class ShieldUiState(
     val isShieldActive: Boolean = false,
     val mode: ShieldOperatingMode = ShieldOperatingMode.DETERMINISTIC_DEMO,
     val useWhisperOnDemoWav: Boolean = false,
-    val playDemoAudioAloud: Boolean = false,
+    val playDemoAudioAloud: Boolean = true,
     val scenarios: List<DemoScenario> = emptyList(),
     val selectedScenarioId: String = "scam_bank_otp",
     val riskLevel: RiskLevel = RiskLevel.SAFE,

@@ -11,10 +11,12 @@ class HybridScamDetector(
     private val ontology: ScamOntology,
     private val tier2Scorer: Tier2IntentScorer,
     private val stateMachine: TacticStateMachine = TacticStateMachine(),
-    private val nanoClock: () -> Long = { System.nanoTime() }
+    private val nanoClock: () -> Long = { System.nanoTime() },
+    private val maxClauseTokens: Int = 14
 ) : ScamDetector {
 
     private val tier1Matcher = Tier1FuzzyMatcher(ontology = ontology, nanoClock = nanoClock)
+    private val rollingClauseTokens = ArrayDeque<String>()
 
     override suspend fun initialize() {
         // Ontology and Tier 2 scorer are injected ready; hook kept for lifecycle symmetry
@@ -26,8 +28,19 @@ class HybridScamDetector(
         acousticStressScore: Float,
         timestampMs: Long
     ): ScamVerdict {
-        val t1 = tier1Matcher.match(canonicalText)
-        val t2 = tier2Scorer.score(canonicalText)
+        val incomingTokens = canonicalText.trim().split(WHITESPACE).filter { it.isNotEmpty() }
+        val clauseText = synchronized(rollingClauseTokens) {
+            for (tok in incomingTokens) {
+                if (rollingClauseTokens.size >= maxClauseTokens) {
+                    rollingClauseTokens.removeFirst()
+                }
+                rollingClauseTokens.addLast(tok)
+            }
+            rollingClauseTokens.joinToString(" ")
+        }
+
+        val t1 = tier1Matcher.match(clauseText)
+        val t2 = tier2Scorer.score(clauseText)
 
         // Blend Tier 1 (deterministic high-precision fraud lexicon) & Tier 2 (contextual intent)
         val blendedImp = (0.55f * t1.impersonationScore + 0.45f * t2.impersonation).coerceIn(0f, 1f)
@@ -108,11 +121,18 @@ class HybridScamDetector(
     }
 
     override fun resetSession() {
+        synchronized(rollingClauseTokens) {
+            rollingClauseTokens.clear()
+        }
         stateMachine.reset()
     }
 
     override fun release() {
         resetSession()
         tier2Scorer.release()
+    }
+
+    private companion object {
+        val WHITESPACE = Regex("""\s+""")
     }
 }
