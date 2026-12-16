@@ -13,11 +13,11 @@ class VadSegmenter(
     private val vadProcessor: VadProcessor,
     private val ringBuffer: PcmRingBuffer = PcmRingBuffer(),
     private val stressExtractor: AcousticStressExtractor = AcousticStressExtractor(),
-    private val speechThreshold: Float = 0.50f,
-    private val preRollFrames: Int = 6,        // 192 ms
-    private val strideFrames: Int = 13,        // 416 ms between rolling ASR chunks
-    private val maxWindowFrames: Int = 48,     // 1536 ms max rolling context window
-    private val hangoverFrames: Int = 10       // 320 ms silence before endpoint flush
+    private val speechThreshold: Float = 0.45f,
+    private val preRollFrames: Int = 8,        // 256 ms
+    private val strideFrames: Int = 14,        // 448 ms between rolling ASR chunks
+    private val maxWindowFrames: Int = 86,     // ~2752 ms rolling context (avoids mid-acronym OTP clipping)
+    private val hangoverFrames: Int = 13       // 416 ms silence before endpoint flush
 ) {
     private val _vadEvents = MutableSharedFlow<VadEvent>(extraBufferCapacity = 64)
     val vadEvents: Flow<VadEvent> = _vadEvents.asSharedFlow()

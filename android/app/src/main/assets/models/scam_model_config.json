@@ -19,8 +19,8 @@
     "S3_EXPLOIT_HOOK"
   ],
   "calibration": {
-    "scam_temperature": 1.125,
-    "stage_temperature": 1.125,
+    "scam_temperature": 1.1,
+    "stage_temperature": 1.225,
     "tau_caution": 0.595,
     "tau_high": 0.795,
     "onnx_standalone_threshold": 0.35

@@ -63,8 +63,12 @@ class HybridScamDetector(
             contextWindowText = contextWindow
         )
 
-        val riskScore: Float
-        val riskLevel: RiskLevel
+        val clauseTokens = clauseText.split(WHITESPACE).filter { it.isNotEmpty() }
+        val meaningfulTokens = clauseTokens.filter { it !in GREETING_FILLER_TOKENS }
+        val hasCorroboratedTier1Trigger = !t1.isNegated && t1.matchedTriggers.any { it.category != "BENIGN_ADVISORY" }
+
+        var riskScore: Float
+        var riskLevel: RiskLevel
         val snapshot: RollingTacticSnapshot
 
         if (t2.hasTransformerOutputs) {
@@ -103,7 +107,7 @@ class HybridScamDetector(
             }
 
             val semanticActivity = maxOf(s1, s2, s3, effPScam)
-            val acousticBoost = if (semanticActivity >= 0.32f) {
+            val acousticBoost = if (semanticActivity >= 0.32f && meaningfulTokens.isNotEmpty()) {
                 (acousticStressScore.coerceIn(0f, 1f) * 0.12f).coerceAtMost(0.12f)
             } else {
                 0f
@@ -115,7 +119,24 @@ class HybridScamDetector(
                 t1.benignScore * modelConfig.dBenignWeak
             }
 
-            riskScore = (core + arcBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
+            var rawRisk = (core + arcBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
+
+            // Multi-Signal Corroboration & Minimum Greeting Gate:
+            // 1. Short pure greetings/fillers ("hello", "hello kaun", "haan ji") must ALWAYS stay SAFE.
+            val isPureGreeting = meaningfulTokens.isEmpty() ||
+                (clauseTokens.size <= 3 && !hasCorroboratedTier1Trigger && meaningfulTokens.size <= 1)
+            if (isPureGreeting) {
+                rawRisk = minOf(rawRisk, 0.12f)
+            } else {
+                // 2. Single short uncorroborated ONNX spike cannot trigger HIGH_RISK without Tier1 / Stage arc / >=5 content tokens
+                val stageEscalated = (s1 >= 0.42f && s2 >= 0.48f) || s3 >= 0.55f
+                val sustainedContext = meaningfulTokens.size >= 5 && effPScam >= modelConfig.tauHigh
+                if (!hasCorroboratedTier1Trigger && !stageEscalated && !sustainedContext) {
+                    rawRisk = minOf(rawRisk, (modelConfig.tauHigh - 0.05f).coerceAtLeast(modelConfig.tauCaution))
+                }
+            }
+
+            riskScore = rawRisk
             riskLevel = when {
                 riskScore >= modelConfig.tauHigh -> RiskLevel.HIGH_RISK
                 riskScore >= modelConfig.tauCaution -> RiskLevel.CAUTION
@@ -172,7 +193,10 @@ class HybridScamDetector(
                 0.34f * snapshot.panicCoercion +
                 0.44f * snapshot.exploitHook
 
-            riskScore = (baseRisk + escalationBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
+            val rawFallbackRisk = (baseRisk + escalationBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
+            val isPureGreetingFallback = meaningfulTokens.isEmpty() ||
+                (clauseTokens.size <= 3 && !hasCorroboratedTier1Trigger && meaningfulTokens.size <= 1)
+            riskScore = if (isPureGreetingFallback) minOf(rawFallbackRisk, 0.12f) else rawFallbackRisk
             riskLevel = when {
                 riskScore >= 0.65f -> RiskLevel.HIGH_RISK
                 riskScore >= 0.42f -> RiskLevel.CAUTION
@@ -220,5 +244,13 @@ class HybridScamDetector(
 
     private companion object {
         val WHITESPACE = Regex("""\s+""")
+        val GREETING_FILLER_TOKENS = setOf(
+            "hello", "hi", "hey", "haan", "ha", "ji", "hanji", "bol", "boliye", "bolo",
+            "kaun", "kon", "namaste", "namaskar", "sir", "madam", "maam", "bhai", "yaar",
+            "ok", "okay", "theek", "thik", "acha", "achha", "awaaz", "aawaz", "aa", "rahi",
+            "raha", "hai", "ho", "hun", "hoon", "main", "mein", "se", "kya", "haal",
+            "ek", "minute", "rukiye", "ruko", "wait", "please", "sunai", "de", "baat",
+            "kar", "good", "morning", "afternoon", "evening", "batana", "batao", "sab"
+        )
     }
 }

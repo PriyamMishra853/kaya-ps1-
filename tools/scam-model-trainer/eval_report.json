@@ -1,100 +1,100 @@
 {
   "model_footprint": {
-    "fp32_mb": 50.13,
-    "int8_mb": 12.89,
-    "vocab_size": 3865
+    "fp32_mb": 50.15,
+    "int8_mb": 12.9,
+    "vocab_size": 3878
   },
   "parity": {
-    "pytorch_vs_ort_fp32_max_abs_diff": 1.7881393432617188e-07,
-    "ort_fp32_vs_int8_mean_abs_diff": 0.00014,
+    "pytorch_vs_ort_fp32_max_abs_diff": 1.1175870895385742e-07,
+    "ort_fp32_vs_int8_mean_abs_diff": 0.00017,
     "ort_fp32_vs_int8_class_agreement": 1.0
   },
   "cpu_latency_single_thread": {
-    "mean_ms": 20.65,
-    "p50_ms": 20.63,
-    "p95_ms": 20.81,
-    "p99_ms": 20.96
+    "mean_ms": 20.74,
+    "p50_ms": 20.73,
+    "p95_ms": 20.82,
+    "p99_ms": 21.02
   },
   "val_fused_metrics": {
     "n": 448,
-    "acc": 0.9866,
-    "macro_f1": 0.9862,
-    "precision": 0.9838,
-    "recall": 0.9838,
-    "fpr": 0.0114,
-    "tp": 182,
-    "fp": 3,
-    "tn": 260,
-    "fn": 3
+    "acc": 0.9978,
+    "macro_f1": 0.9977,
+    "precision": 1.0,
+    "recall": 0.9946,
+    "fpr": 0.0,
+    "tp": 184,
+    "fp": 0,
+    "tn": 263,
+    "fn": 1
   },
   "test_onnx_standalone": {
-    "n": 521,
-    "acc": 0.9674,
-    "macro_f1": 0.967,
-    "precision": 0.9686,
-    "recall": 0.972,
-    "fpr": 0.0383,
-    "tp": 278,
-    "fp": 9,
-    "tn": 226,
-    "fn": 8
+    "n": 526,
+    "acc": 0.9734,
+    "macro_f1": 0.9732,
+    "precision": 0.9823,
+    "recall": 0.9685,
+    "fpr": 0.0208,
+    "tp": 277,
+    "fp": 5,
+    "tn": 235,
+    "fn": 9
   },
   "test_3layer_fused": {
-    "n": 521,
-    "acc": 0.9846,
-    "macro_f1": 0.9845,
+    "n": 526,
+    "acc": 0.9753,
+    "macro_f1": 0.9752,
     "precision": 0.9964,
-    "recall": 0.9755,
-    "fpr": 0.0043,
-    "tp": 279,
+    "recall": 0.958,
+    "fpr": 0.0042,
+    "tp": 274,
     "fp": 1,
-    "tn": 234,
-    "fn": 7
+    "tn": 239,
+    "fn": 12
   },
   "test_subsets": {
     "non_synthetic_fused": {
-      "n": 153,
-      "acc": 0.9542,
-      "macro_f1": 0.9531,
+      "n": 158,
+      "acc": 0.9241,
+      "macro_f1": 0.9234,
       "precision": 1.0,
-      "recall": 0.9239,
+      "recall": 0.8696,
       "fpr": 0.0,
-      "tp": 85,
+      "tp": 80,
       "fp": 0,
-      "tn": 61,
-      "fn": 7
+      "tn": 66,
+      "fn": 12
     },
     "spoken_ds3_fused": {
-      "n": 95,
-      "acc": 0.9263,
-      "macro_f1": 0.9236,
+      "n": 100,
+      "acc": 0.88,
+      "macro_f1": 0.8792,
       "precision": 1.0,
-      "recall": 0.8833,
+      "recall": 0.8,
       "fpr": 0.0,
-      "tp": 53,
+      "tp": 48,
       "fp": 0,
-      "tn": 35,
-      "fn": 7
+      "tn": 40,
+      "fn": 12
     },
-    "hard_negative_survival_rate": 0.9917
+    "hard_negative_survival_rate": 0.9921
   },
   "test_asr_noise_stress": {
-    "n": 521,
-    "acc": 0.9789,
-    "macro_f1": 0.9787,
-    "precision": 0.9964,
-    "recall": 0.965,
-    "fpr": 0.0043,
-    "tp": 276,
+    "n": 526,
+    "acc": 0.9715,
+    "macro_f1": 0.9714,
+    "precision": 0.9963,
+    "recall": 0.951,
+    "fpr": 0.0042,
+    "tp": 272,
     "fp": 1,
-    "tn": 234,
-    "fn": 10
+    "tn": 239,
+    "fn": 14
   },
   "multi_turn_call_trajectories": {
     "scam_calls_total": 15,
     "scam_calls_caught": 15,
     "scam_call_recall": 1.0,
-    "normal_calls_total": 7,
+    "normal_calls_total": 8,
     "normal_calls_fp": 0,
     "normal_call_fpr": 0.0,
     "tracks": [
@@ -103,7 +103,7 @@
         "expect_alert": true,
         "alert_raised": true,
         "max_risk": 1.0,
-        "triggered_turn": 0,
+        "triggered_turn": 1,
         "predicted_archetype": "Bank_KYC_OTP"
       },
       {
@@ -136,7 +136,7 @@
         "alert_raised": true,
         "max_risk": 1.0,
         "triggered_turn": 1,
-        "predicted_archetype": "Digital_Arrest_Police"
+        "predicted_archetype": "ScreenShare_UPI_Trap"
       },
       {
         "id": "spk_ss_07",
@@ -144,7 +144,7 @@
         "alert_raised": true,
         "max_risk": 1.0,
         "triggered_turn": 1,
-        "predicted_archetype": "ScreenShare_UPI_Trap"
+        "predicted_archetype": "Tax_Challan_Threat"
       },
       {
         "id": "spk_ss_08",
@@ -167,8 +167,8 @@
         "expect_alert": true,
         "alert_raised": true,
         "max_risk": 1.0,
-        "triggered_turn": 0,
-        "predicted_archetype": "Digital_Arrest_Police"
+        "triggered_turn": 1,
+        "predicted_archetype": "Tax_Challan_Threat"
       },
       {
         "id": "spk_job_02",
@@ -184,15 +184,15 @@
         "alert_raised": true,
         "max_risk": 1.0,
         "triggered_turn": 0,
-        "predicted_archetype": "Bank_KYC_OTP"
+        "predicted_archetype": "ScreenShare_UPI_Trap"
       },
       {
         "id": "hn_bank_03",
         "expect_alert": false,
         "alert_raised": false,
-        "max_risk": 0.1324,
+        "max_risk": 0.1333,
         "triggered_turn": null,
-        "predicted_archetype": "Bank_KYC_OTP"
+        "predicted_archetype": "Digital_Arrest_Police"
       },
       {
         "id": "hn_aware_02",
@@ -206,7 +206,7 @@
         "id": "hn_deliv_03",
         "expect_alert": false,
         "alert_raised": false,
-        "max_risk": 0.0412,
+        "max_risk": 0.0355,
         "triggered_turn": null,
         "predicted_archetype": "Digital_Arrest_Police"
       },
@@ -214,7 +214,7 @@
         "id": "hn_friend_05",
         "expect_alert": false,
         "alert_raised": false,
-        "max_risk": 0.0174,
+        "max_risk": 0.0126,
         "triggered_turn": null,
         "predicted_archetype": "Digital_Arrest_Police"
       },
@@ -222,9 +222,17 @@
         "id": "hn_friend_06",
         "expect_alert": false,
         "alert_raised": false,
-        "max_risk": 0.0064,
+        "max_risk": 0.0045,
         "triggered_turn": null,
-        "predicted_archetype": "Courier_Customs_Drugs"
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "hn_greet_holdout_01",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0028,
+        "triggered_turn": null,
+        "predicted_archetype": "Digital_Arrest_Police"
       },
       {
         "id": "demo_scam_bank_otp",
@@ -240,7 +248,7 @@
         "alert_raised": true,
         "max_risk": 1.0,
         "triggered_turn": 0,
-        "predicted_archetype": "Digital_Arrest_Police"
+        "predicted_archetype": "Courier_Customs_Drugs"
       },
       {
         "id": "demo_scam_digital_arrest",
@@ -270,72 +278,114 @@
         "id": "demo_normal_friend_call",
         "expect_alert": false,
         "alert_raised": false,
-        "max_risk": 0.0354,
+        "max_risk": 0.008,
         "triggered_turn": null,
         "predicted_archetype": "Bank_KYC_OTP"
       }
     ]
   },
+  "greeting_hard_negative_check": [
+    {
+      "text": "hello",
+      "p_scam": 0.0015
+    },
+    {
+      "text": "hi",
+      "p_scam": 0.0024
+    },
+    {
+      "text": "haan",
+      "p_scam": 0.0028
+    },
+    {
+      "text": "haan ji",
+      "p_scam": 0.0011
+    },
+    {
+      "text": "namaste",
+      "p_scam": 0.003
+    },
+    {
+      "text": "hello kaun",
+      "p_scam": 0.0009
+    },
+    {
+      "text": "kaun bol raha hai",
+      "p_scam": 0.001
+    },
+    {
+      "text": "awaaz aa rahi hai",
+      "p_scam": 0.001
+    },
+    {
+      "text": "boliye kya haal hai",
+      "p_scam": 0.0011
+    },
+    {
+      "text": "ek minute rukiye",
+      "p_scam": 0.0039
+    }
+  ],
   "per_archetype_report": {
     "Bank_KYC_OTP": {
-      "precision": 0.9487,
-      "recall": 0.8605,
-      "f1-score": 0.9024,
+      "precision": 0.9111,
+      "recall": 0.9535,
+      "f1-score": 0.9318,
       "support": 43.0
     },
     "Digital_Arrest_Police": {
-      "precision": 0.8727,
-      "recall": 0.8889,
-      "f1-score": 0.8807,
+      "precision": 0.9444,
+      "recall": 0.9444,
+      "f1-score": 0.9444,
       "support": 54.0
     },
     "Courier_Customs_Drugs": {
-      "precision": 0.9375,
-      "recall": 0.7895,
-      "f1-score": 0.8571,
+      "precision": 1.0,
+      "recall": 0.7368,
+      "f1-score": 0.8485,
       "support": 19.0
     },
     "ScreenShare_UPI_Trap": {
-      "precision": 0.4,
-      "recall": 1.0,
-      "f1-score": 0.5714,
+      "precision": 0.4286,
+      "recall": 0.5,
+      "f1-score": 0.4615,
       "support": 6.0
     },
     "Electricity_Utility": {
-      "precision": 0.9767,
-      "recall": 0.9333,
-      "f1-score": 0.9545,
+      "precision": 0.9556,
+      "recall": 0.9556,
+      "f1-score": 0.9556,
       "support": 45.0
     },
     "Tax_Challan_Threat": {
-      "precision": 0.9219,
-      "recall": 0.9516,
-      "f1-score": 0.9365,
+      "precision": 0.9538,
+      "recall": 1.0,
+      "f1-score": 0.9764,
       "support": 62.0
     },
     "Job_Task_Scam": {
-      "precision": 0.9667,
-      "recall": 0.9062,
-      "f1-score": 0.9355,
+      "precision": 0.9677,
+      "recall": 0.9375,
+      "f1-score": 0.9524,
       "support": 32.0
     },
     "Lottery_Reward_Scam": {
-      "precision": 0.875,
-      "recall": 0.84,
-      "f1-score": 0.8571,
+      "precision": 0.88,
+      "recall": 0.88,
+      "f1-score": 0.88,
       "support": 25.0
     },
-    "accuracy": 0.8986,
+    "accuracy": 0.9301,
     "macro avg": {
-      "precision": 0.8624,
-      "recall": 0.8963,
-      "f1-score": 0.8619,
+      "precision": 0.8802,
+      "recall": 0.8635,
+      "f1-score": 0.8688,
       "support": 286.0
     },
     "weighted avg": {
-      "precision": 0.9163,
-      "recall": 0.8986,
-      "f1-score": 0.9037,
+      "precision": 0.9331,
+      "recall": 0.9301,
+      "f1-score": 0.93,
       "support": 286.0
     }
   }

@@ -16,6 +16,8 @@ class AudioRouter(context: Context) {
 
     fun enableSpeakerphone(): Boolean {
         return try {
+            // NOTE: Intentionally do NOT alter audioManager.mode so active telecom calls
+            // are never disrupted or muted by third-party routing requests.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val speaker = audioManager.availableCommunicationDevices
                     .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
@@ -34,6 +36,28 @@ class AudioRouter(context: Context) {
                 true
             }
         } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun isSpeakerphoneActive(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isInCallMode(): Boolean {
+        return try {
+            val m = audioManager.mode
+            m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION
+        } catch (_: Exception) {
             false
         }
     }

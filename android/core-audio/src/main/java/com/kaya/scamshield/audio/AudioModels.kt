@@ -26,7 +26,11 @@ data class AcousticFeatures(
     val rmsDb: Float,
     val zeroCrossingRate: Float,
     val energySpikeDelta: Float,
-    val stressScore: Float
+    val stressScore: Float,
+    val peakLinear: Float = rmsLinear,
+    val lowBandEnergy: Float = 0f,
+    val midBandEnergy: Float = 0f,
+    val highBandEnergy: Float = 0f
 )
 
 data class VadEvent(
@@ -58,5 +62,8 @@ data class AudioSourceHealth(
     val nsEnabled: Boolean,
     val sampleRateHz: Int,
     val active: Boolean,
-    val detail: String
+    val detail: String,
+    val audioSourceName: String = "DEFAULT",
+    val deadMicDetected: Boolean = false,
+    val peakAmplitude: Float = 0f
 )

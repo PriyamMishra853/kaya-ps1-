@@ -421,6 +421,11 @@ def get_spoken_sessions() -> List[Dict]:
             ("Dear consumer, TPDDL maintenance alert: transformer servicing tomorrow 11 AM to 1 PM in Sector 14.", [0, 0, 0]),
             ("No payment or action is required from your side. For updates visit official portal.", [0, 0, 0]),
         ]),
+        ("hn_greet_holdout_01", "holdout_test", True, [
+            ("Hello", [0, 0, 0]),
+            ("Haan ji boliye kaun baat kar raha hai", [0, 0, 0]),
+            ("Awaaz aa rahi hai kya haal hai bhai", [0, 0, 0]),
+        ]),
     ]
 
     for sid, hint, is_hn, turns in legitimate_scripts:

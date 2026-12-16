@@ -54,7 +54,7 @@ object HinglishNormalizer {
     // Canonicalize ASR phonetic drift & spaced acronyms common in Indian Hinglish speech
     private val PHONETIC_REWRITES: List<Pair<Regex, String>> = listOf(
         Regex("""\bo[\s.\-]*t[\s.\-]*p\b""") to "otp",
-        Regex("""\b(?:oh\s+tee\s+pee|otpee|oteepee|o\s+tipi|oteepi|autipi|otipi)\b""") to "otp",
+        Regex("""\b(?:oh\s+tee\s+pee|otpee|oteepee|o\s+tipi|oteepi|autipi|otipi|o\s+d\s+p|o\s+t\s+b|odp|otb)\b""") to "otp",
         Regex("""\bu[\s.\-]*p[\s.\-]*i\b""") to "upi",
         Regex("""\b(?:you\s+pee\s+eye|yoopeeai|yupiai|yupeeai)\b""") to "upi",
         Regex("""\bp[\s.\-]*i[\s.\-]*n\b""") to "pin",
@@ -80,6 +80,14 @@ object HinglishNormalizer {
         Regex("""\b(?:bhejiye|bhejo|bhej\s+do)\b""") to "bhejiye"
     )
 
+    // Contextual Whisper drift: only map "omp" -> "otp" when flanked by banking/sharing cues
+    private val CONTEXTUAL_OMP_BEFORE = Regex(
+        """\b(?:share|bataiye|batao|batana|bhejiye|bhej|send|enter|verify|confirm|digit|number|bank|kyc|account|pin|apna)\b.{0,28}\bomp\b"""
+    )
+    private val CONTEXTUAL_OMP_AFTER = Regex(
+        """\bomp\b.{0,28}\b(?:share|bataiye|batao|batana|bhejiye|bhej|send|enter|verify|confirm|number|pin|aaya|code)\b"""
+    )
+
     fun stripAsrArtifacts(raw: String): String {
         return ARTIFACT_REGEX.replace(raw, " ")
             .replace(MULTI_SPACE_REGEX, " ")
@@ -98,6 +106,9 @@ object HinglishNormalizer {
 
         for ((pattern, replacement) in PHONETIC_REWRITES) {
             lower = pattern.replace(lower, replacement)
+        }
+        if (CONTEXTUAL_OMP_BEFORE.containsMatchIn(lower) || CONTEXTUAL_OMP_AFTER.containsMatchIn(lower)) {
+            lower = Regex("""\bomp\b""").replace(lower, "otp")
         }
         return MULTI_SPACE_REGEX.replace(lower, " ").trim()
     }

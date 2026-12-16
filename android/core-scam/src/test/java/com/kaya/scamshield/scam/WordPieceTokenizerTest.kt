@@ -22,7 +22,7 @@ class WordPieceTokenizerTest {
         assertEquals(128, ids1.size)
         assertEquals(23L, mask1.sum())
         assertArrayEquals(
-            longArrayOf(2, 995, 501, 822, 415, 633, 1889, 411, 612, 659, 2464, 3, 354, 247, 815, 582, 369, 674, 156, 499, 489, 361, 3),
+            longArrayOf(2, 851, 511, 840, 428, 645, 1898, 424, 622, 672, 1495, 3, 194, 216, 729, 595, 375, 691, 160, 277, 331, 321, 3),
             ids1.sliceArray(0 until 23)
         )
         assertEquals(0L, ids1[23])
@@ -30,7 +30,7 @@ class WordPieceTokenizerTest {
         val (ids2, mask2) = tokenizer.encodePair("bank kabhi bhi aapse otp ya pin nahi maangta", "")
         assertEquals(12L, mask2.sum())
         assertArrayEquals(
-            longArrayOf(2, 131, 2060, 1153, 1184, 921, 411, 592, 659, 520, 2871, 3),
+            longArrayOf(2, 134, 2068, 1170, 1005, 468, 424, 677, 672, 533, 2893, 3),
             ids2.sliceArray(0 until 12)
         )
 
@@ -40,7 +40,7 @@ class WordPieceTokenizerTest {
         )
         assertEquals(18L, mask3.sum())
         assertArrayEquals(
-            longArrayOf(2, 247, 727, 103, 2176, 156, 2118, 1173, 1041, 1237, 524, 2048, 3, 509, 397, 394, 204, 3),
+            longArrayOf(2, 216, 748, 103, 2204, 160, 2144, 1188, 1055, 1251, 538, 2071, 3, 520, 409, 406, 149, 3),
             ids3.sliceArray(0 until 18)
         )
     }

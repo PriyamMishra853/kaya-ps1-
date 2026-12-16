@@ -44,4 +44,13 @@ class HinglishNormalizerTest {
 
         assertEquals("24 ghante mein account block hoga", normalized)
     }
+
+    @Test
+    fun `canonicalizes omp to otp only when surrounded by banking or sharing cues`() {
+        val scamAsr = HinglishNormalizer.normalize("Sir apna omp share bataiye account verify karna hai")
+        assertTrue("Expected contextual 'omp' -> 'otp' in '$scamAsr'", scamAsr.contains("otp"))
+
+        val unrelated = HinglishNormalizer.normalize("Company ka omp event cancel ho gaya")
+        assertTrue("Unrelated 'omp' should not become 'otp' in '$unrelated'", !unrelated.contains("otp"))
+    }
 }

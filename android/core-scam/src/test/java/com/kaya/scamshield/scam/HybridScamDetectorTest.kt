@@ -183,4 +183,43 @@ class HybridScamDetectorTest {
         )
         assertTrue(scamVerdict.oneLineReason.length <= 115)
     }
+
+    @Test
+    fun `TC9 Short greetings and call openers stay SAFE even under loud stress or neural spike`() = runTest {
+        val greetings = listOf("hello", "hello?", "hello kaun", "haan ji", "awaaz aa rahi hai", "namaste sir")
+        for (g in greetings) {
+            detector.resetSession()
+            val v = evalRaw(g, stress = 0.90f, tsMs = 500L)
+            assertEquals("Greeting '$g' triggered false alert: ${v.riskLevel}", RiskLevel.SAFE, v.riskLevel)
+            assertTrue("Greeting '$g' riskScore=${v.riskScore} should be < 0.25", v.riskScore < 0.25f)
+        }
+
+        // Also test mock ONNX spiking on a single "hello"
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json")))
+        val cfg = ScamModelConfig.fromJsonStream(requireNotNull(cl.getResourceAsStream("models/scam_model_config.json")))
+        val noisyOnnx = object : Tier2IntentScorer {
+            override val backendName = "SpikingGreetingMock"
+            override fun score(canonicalText: String) = scoreWithContext(canonicalText, "")
+            override fun scoreWithContext(latestTurn: String, contextWindowText: String) = Tier2IntentScores(
+                impersonation = 0.2f,
+                panicCoercion = 0.2f,
+                exploitHook = 0.1f,
+                benignAdvisory = 0.1f,
+                latencyMs = 5L,
+                pScam = 0.92f,
+                topArchetype = "Bank_KYC_OTP",
+                topArchetypeProb = 0.7f,
+                hasTransformerOutputs = true
+            )
+            override fun release() = Unit
+        }
+        val d = HybridScamDetector(ontology = ontology, tier2Scorer = noisyOnnx, modelConfig = cfg)
+        for (g in listOf("hello", "hello kaun", "haan ji")) {
+            d.resetSession()
+            val v = d.evaluate(HinglishNormalizer.normalize(g), g, acousticStressScore = 0.85f, timestampMs = 500L)
+            assertEquals(RiskLevel.SAFE, v.riskLevel)
+            assertTrue("Expected clamped greeting score < 0.25, got ${v.riskScore}", v.riskScore < 0.25f)
+        }
+    }
 }

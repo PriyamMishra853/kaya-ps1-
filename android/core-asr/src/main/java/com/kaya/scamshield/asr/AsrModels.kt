@@ -7,10 +7,11 @@ data class AsrConfig(
     val encoderAssetPath: String = "models/whisper/tiny-encoder.int8.onnx",
     val decoderAssetPath: String = "models/whisper/tiny-decoder.int8.onnx",
     val tokensAssetPath: String = "models/whisper/tiny-tokens.txt",
-    val language: String = "hi", // "hi" handles Hindi + English code-switching cleanly in Whisper
+    // Auto ("") avoids forcing Hindi-only decoding on English words like "OTP" or "hello"
+    val language: String = "",
     val task: String = "transcribe",
     val numThreads: Int = 2,
-    val softChunkTimeoutMs: Long = 1_200L,
+    val softChunkTimeoutMs: Long = 1_500L,
     val useAssetManager: Boolean = true
 )
 

@@ -7,15 +7,15 @@ Detects Indian Hinglish fraud calls in **< 3 seconds**, explains *why* in **one 
 
 <br/>
 
-[![Download Android APK (v2.0.0)](https://img.shields.io/badge/⬇_Download_Android_APK-v2.0.0_(203_MB)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v2.0.0.apk)
+[![Download Android APK (v2.1.0)](https://img.shields.io/badge/⬇_Download_Android_APK-v2.1.0_(203_MB)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v2.1.0.apk)
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B_(API_26%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](#8-final-apk-deliverable--privacy-proof)
 [![Zero Cloud](https://img.shields.io/badge/Privacy-0_Internet_Permissions-059669?style=flat-square&logo=lock&logoColor=white)](#8-final-apk-deliverable--privacy-proof)
-[![ONNX INT8](https://img.shields.io/badge/AI_Model-12.89_MB_Transformer_INT8-6366F1?style=flat-square)](#5-technologies-used)
+[![ONNX INT8](https://img.shields.io/badge/AI_Model-12.90_MB_Transformer_INT8-6366F1?style=flat-square)](#5-technologies-used)
 [![Latency SLA](https://img.shields.io/badge/Alert_Latency-%3C_3000_ms_SLA-2563EB?style=flat-square)](#4-system-architecture--core-pipelines)
-[![Tests](https://img.shields.io/badge/Tests-30%2F30_Passing-10B981?style=flat-square)](#7-developer-setup-build--test-verification)
+[![Tests](https://img.shields.io/badge/Tests-33%2F33_Passing-10B981?style=flat-square)](#7-developer-setup-build--test-verification)
 
-*Clicking the green button above immediately downloads `LiveScamCallShield-v2.0.0.apk` (`203 MB`) to your device.*
+*Clicking the green button above immediately downloads `LiveScamCallShield-v2.1.0.apk` (`203 MB`) to your device.*
 
 </div>
 
@@ -165,8 +165,8 @@ kaya-ps1-/
 No coding, account, or internet connection is needed to try the app on any **Android 8.0+ phone**.
 
 ### Step 1: Download & Install on Your Phone
-1. Open this GitHub page on your Android phone and tap the green **[Download Android APK (v2.0.0)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v2.0.0.apk)** button at the top — the `.apk` (`203 MB`) download starts automatically.
-2. Open your phone's **Files** (or browser **Downloads**) and tap **`LiveScamCallShield-v2.0.0.apk`**.
+1. Open this GitHub page on your Android phone and tap the green **[Download Android APK (v2.1.0)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v2.1.0.apk)** button at the top — the `.apk` (`203 MB`) download starts automatically.
+2. Open your phone's **Files** (or browser **Downloads**) and tap **`LiveScamCallShield-v2.1.0.apk`**.
 3. If Android asks *"Allow installing unknown apps from this source?"*, tap **Settings → Allow**, go back, and tap **Install**.
 
 *(Developers with USB debugging can also install via: `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`)*
@@ -213,28 +213,28 @@ cd android
 ./gradlew testDebugUnitTest :app:assembleDebug
 ```
 
-### Verified Test Matrix (`30 / 30` Passing, `0` Failures)
+### Verified Test Matrix (`33 / 33` Passing, `0` Failures)
 | Module | Test Suite | Result | Verified Coverage |
 | :--- | :--- | :---: | :--- |
-| `:core-audio` | `PcmRingBufferTest`, `WavParserAndDeterministicSourceTest`, `VadSegmenterAndStressTest` | **7 / 7** | Circular buffer wrap & wipe, WAV parsing, trigger markers, rolling VAD chunks, acoustic stress |
-| `:core-asr` | `HinglishNormalizerTest`, `TranscriptOverlapDeduperTest`, `ScriptedDemoAsrAndCoordinatorTest` | **7 / 7** | Devanagari→Roman, phonetic drift (`oh tee pee`→`otp`), overlap merging, thermal stride shedding |
-| `:core-scam` | `HybridScamDetectorTest`, `Tier1FuzzyMatcherTest`, `WordPieceTokenizerTest` | **14 / 14** | Bank OTP, Courier Drugs, Digital Arrest, AnyDesk, Normal Bank EMI (`SAFE`), Friend Call (`SAFE`), Doorstep Delivery (`SAFE`), bit-exact WordPiece parity, `ScamModelConfig` calibration, semantic paraphrase + cyber-advisory veto |
+| `:core-audio` | `PcmRingBufferTest`, `WavParserAndDeterministicSourceTest`, `VadSegmenterAndStressTest` | **7 / 7** | Circular buffer wrap & wipe, WAV parsing, trigger markers, rolling VAD chunks, acoustic stress & pitch bands |
+| `:core-asr` | `HinglishNormalizerTest`, `TranscriptOverlapDeduperTest`, `ScriptedDemoAsrAndCoordinatorTest` | **8 / 8** | Devanagari→Roman, phonetic drift (`oh tee pee`→`otp`, contextual `omp`→`otp`), overlap merging, thermal stride shedding |
+| `:core-scam` | `HybridScamDetectorTest`, `Tier1FuzzyMatcherTest`, `WordPieceTokenizerTest` | **15 / 15** | Bank OTP, Courier Drugs, Digital Arrest, AnyDesk, Normal Bank EMI (`SAFE`), Friend Call (`SAFE`), Doorstep Delivery (`SAFE`), short greeting gates (`"hello"`, `"haan ji"` `SAFE`), bit-exact WordPiece parity, multi-signal corroboration |
 | `:benchmark-harness` | `DemoScenarioRepositoryAndLatencyTrackerTest` | **1 / 1** | Full 6-WAV spoken-TTS pipeline (`core-audio → core-asr → core-scam → LatencyTracker`), all 4 scam tracks `< 3000 ms` SLA |
-| `:app` | `PrivacyManifestGuardTest` | **1 / 1** | Automated guard asserting zero `INTERNET` / `ACCESS_NETWORK_STATE` and `allowBackup="false"` |
+| `:app` | `PrivacyManifestGuardTest`, `GuardianAlertManagerTest` | **2 / 2** | Zero `INTERNET` / `ACCESS_NETWORK_STATE`, cellular-only `SEND_SMS`, Indian `+91` phone validation & Guardian cooldown |
 
 ### ML Evaluation Benchmark ([`eval_report.md`](tools/scam-model-trainer/eval_report.md))
-- **Unseen Deduplicated Test (`N=521`, Zero Template Leakage)**: `98.46%` Accuracy · `98.45%` Macro-F1 · `99.64%` Precision · `0.43%` FPR
-- **Real Non-Synthetic Subset (`N=153`)**: `95.42%` Accuracy · `100.00%` Precision · `0.00%` FPR (`0 FP`)
-- **Hard-Negative Survival (`N=121`)**: `99.17%` · **Multi-Turn Trajectory Tracks**: `15 / 15` Scam Calls Caught · `0 / 7` Normal Call False Positives
+- **Unseen Deduplicated Test (`N=526`, Zero Template Leakage)**: `97.53%` Accuracy · `97.52%` Macro-F1 · `99.64%` Precision · `0.42%` FPR (`12.90 MB` INT8 ONNX)
+- **Real Non-Synthetic Subset (`N=158`)**: `92.41%` Accuracy · `100.00%` Precision · `0.00%` FPR (`0 FP`)
+- **Hard-Negative Survival (`N=126`)**: `99.21%` · **Greetings (`"hello"`, `"haan ji"`, `"namaste"`)**: `<= 0.0039` scam score · **Multi-Turn Trajectories**: `15 / 15` Scam Calls Caught · `0 / 8` Normal Call FPs
 
 ---
 
 ## 8. Final `.apk` Deliverable & Privacy Proof
 
-- **Direct Download (GitHub Release v2.0.0)**: [`LiveScamCallShield-v2.0.0.apk`](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v2.0.0.apk) (`203 MB` / `212,702,957` bytes)
+- **Direct Download (GitHub Release v2.1.0)**: [`LiveScamCallShield-v2.1.0.apk`](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v2.1.0.apk) (`203 MB` / `212,764,722` bytes)
 - **Local Build Output Path**: `android/app/build/outputs/apk/debug/app-debug.apk`
-- **APK SHA-256**: `ab8fb2c700ed12aac690b2a21f1176e566dc979b0ee82d1cfae771846fcbb49c`
+- **APK SHA-256**: `1e424c3b36eb493c87b90fd75fddedae4ce36318853985441236e35853676155`
 - **Verified `aapt2 dump permissions` Output**:
-  - `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`
+  - `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`, `SEND_SMS` (optional Guardian alert), `READ_PHONE_STATE` (active-call speaker hint)
   - **`android.permission.INTERNET`: NOT PRESENT**
   - **`android.permission.ACCESS_NETWORK_STATE`: NOT PRESENT**

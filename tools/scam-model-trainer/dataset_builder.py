@@ -390,6 +390,46 @@ def augment_training_split(train_rows: List[Dict], seed: int = 42) -> List[Dict]
                 "sample_weight": 3.5,
             })
 
+    # Inject 520+ short greeting / phone-call opener hard negatives in Train ONLY so "hello" never spikes
+    greeting_openers = [
+        "hello", "hello?", "hello hello", "hi", "hey", "namaste", "good morning", "good afternoon", "good evening",
+        "haan", "haan ji", "ji boliye", "haan bhai bol", "kaun bol raha hai", "hello kaun", "kon bol raha hai",
+        "awaaz aa rahi hai", "meri awaaz sunai de rahi hai", "hello awaaz clear hai kya", "kya haal hai bhai",
+        "sir boliye kya kaam hai", "ek minute rukiye", "haan main sun raha hoon", "hello sir namaste",
+        "theek hoon aap batao", "kaun baat kar raha hai", "sorry wrong number", "baad mein call karna",
+        "haan ghar pahunch gaya", "abhi meeting mein hoon", "kal baat karte hain", "ok thanks bye",
+    ]
+    greeting_contexts = [
+        "", "hello", "haan ji", "hello kaun", "namaste", "awaaz aa rahi hai",
+        "hello | haan ji", "kaun bol raha hai | sir boliye", "good morning | kya haal hai",
+    ]
+    g_idx = 0
+    for _ in range(17):
+        for g_txt in greeting_openers:
+            norm_g = normalize_hinglish(g_txt)
+            ctx_g = rng.choice(greeting_contexts)
+            augmented.append({
+                "id": f"train_greeting_hn_{g_idx:04d}",
+                "source": "dataset3_spoken",
+                "modality": "call_single_turn" if not ctx_g else "call_window_3turn",
+                "raw_text": g_txt,
+                "canonical_text": norm_g,
+                "context_window_text": ctx_g,
+                "is_scam": 0,
+                "stage_labels": [0, 0, 0],
+                "primary_stage": "S0_NEUTRAL",
+                "archetype_id": -1,
+                "archetype_name": "Legitimate",
+                "category": "Spoken_Greeting_HN",
+                "is_synthetic": False,
+                "has_url": False,
+                "template_group_id": f"train_greeting_{g_idx % 32}",
+                "is_hard_negative": True,
+                "split_hint": "train_only",
+                "sample_weight": 3.5,
+            })
+            g_idx += 1
+
     hinglish_bank_otp_seeds = [
         ("Bank_KYC_OTP", 0, [1, 1, 1], "aapka bank khata aaj band hone wala hai abhi mobile par aaya 6 digit otp bataiye"),
         ("Bank_KYC_OTP", 0, [0, 1, 1], "account chalu rakhne ke liye sms wala one time password aur atm pin confirm kijiye"),

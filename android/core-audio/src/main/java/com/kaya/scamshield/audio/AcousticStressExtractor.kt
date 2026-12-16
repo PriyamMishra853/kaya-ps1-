@@ -18,12 +18,22 @@ class AcousticStressExtractor {
         }
 
         var sumSq = 0.0
+        var peakAbs = 0.0
+        var diffSq = 0.0
         var zeroCrossings = 0
         var prevSign = samples[0] >= 0
+        var prevNorm = samples[0] / 32768.0
 
         for (i in samples.indices) {
+            val absVal = kotlin.math.abs(samples[i].toInt()) / 32768.0
+            if (absVal > peakAbs) peakAbs = absVal
             val norm = samples[i] / 32768.0
             sumSq += norm * norm
+            if (i > 0) {
+                val d = norm - prevNorm
+                diffSq += d * d
+                prevNorm = norm
+            }
             val sign = samples[i] >= 0
             if (i > 0 && sign != prevSign) {
                 zeroCrossings++
@@ -32,8 +42,16 @@ class AcousticStressExtractor {
         }
 
         val rms = sqrt(sumSq / samples.size).toFloat().coerceIn(0f, 1f)
+        val peakLinear = peakAbs.toFloat().coerceIn(0f, 1f)
         val rmsDb = if (rms > 1e-6f) (20f * log10(rms)).coerceAtLeast(-90f) else -90f
         val zcr = zeroCrossings.toFloat() / samples.size.coerceAtLeast(1)
+        val highDiffRms = sqrt(diffSq / samples.size.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f)
+
+        // Pitch / spectral band activity indicators (normalized 0..1) for live voice visualizer
+        val levelGain = (rms / 0.14f).coerceIn(0f, 1f)
+        val lowBand = (levelGain * (1f - (zcr * 3.5f).coerceIn(0f, 0.7f))).coerceIn(0f, 1f)
+        val midBand = (levelGain * (1f - kotlin.math.abs(zcr - 0.12f) * 3.2f)).coerceIn(0f, 1f)
+        val highBand = ((highDiffRms / 0.10f).coerceIn(0f, 1f) * (0.4f + (zcr * 2.8f).coerceIn(0f, 0.6f))).coerceIn(0f, 1f)
 
         // Update slow baseline during active audio, faster decay when quiet
         val alpha = if (rms > baselineRms) 0.08f else 0.02f
@@ -60,7 +78,11 @@ class AcousticStressExtractor {
             rmsDb = rmsDb,
             zeroCrossingRate = zcr,
             energySpikeDelta = spikeDelta,
-            stressScore = stress
+            stressScore = stress,
+            peakLinear = peakLinear,
+            lowBandEnergy = lowBand,
+            midBandEnergy = midBand,
+            highBandEnergy = highBand
         )
     }
 

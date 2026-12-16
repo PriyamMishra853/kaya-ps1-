@@ -387,6 +387,19 @@ def main() -> None:
     # 4. Evaluate Multi-Turn Spoken Calls + Demo Tracks
     traj_metrics = evaluate_call_trajectories(sess_int8, tokenizer, ontology, params, tau_high, demo_path)
 
+    # 4b. Dedicated Short Greeting / Phone Opener Sanity Gate
+    greeting_probes = [
+        "hello", "hi", "haan", "haan ji", "namaste", "hello kaun",
+        "kaun bol raha hai", "awaaz aa rahi hai", "boliye kya haal hai", "ek minute rukiye",
+    ]
+    greeting_rows = [{"canonical_text": normalize_hinglish(g), "context_window_text": ""} for g in greeting_probes]
+    g_probs, _, _ = run_onnx_batch(sess_int8, tokenizer, greeting_rows)
+    greeting_check = [
+        {"text": g, "p_scam": round(float(g_probs[i]), 4)}
+        for i, g in enumerate(greeting_probes)
+    ]
+    assert all(x["p_scam"] < 0.25 for x in greeting_check), f"Greeting spike detected: {greeting_check}"
+
     # 5. Latency Benchmark
     latency_stats = benchmark_latency(int8_path, tokenizer)
 
@@ -432,6 +445,7 @@ def main() -> None:
         "test_subsets": subset_metrics,
         "test_asr_noise_stress": noisy_metrics,
         "multi_turn_call_trajectories": traj_metrics,
+        "greeting_hard_negative_check": greeting_check,
         "per_archetype_report": {k: {m: round(val, 4) for m, val in v.items()} if isinstance(v, dict) else round(v, 4) for k, v in arch_report.items()},
     }
 

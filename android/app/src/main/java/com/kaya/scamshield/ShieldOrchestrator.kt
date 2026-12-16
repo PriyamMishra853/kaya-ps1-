@@ -1,11 +1,14 @@
 package com.kaya.scamshield
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.kaya.scamshield.asr.AsrConfig
 import com.kaya.scamshield.asr.AsrPipelineCoordinator
@@ -17,6 +20,7 @@ import com.kaya.scamshield.audio.AudioRouter
 import com.kaya.scamshield.audio.DeterministicWavAudioSource
 import com.kaya.scamshield.audio.EnergyZcrVadProcessor
 import com.kaya.scamshield.audio.LiveMicAudioSource
+import com.kaya.scamshield.audio.LiveMicSourcePreference
 import com.kaya.scamshield.audio.PcmRingBuffer
 import com.kaya.scamshield.audio.SileroVadProcessor
 import com.kaya.scamshield.audio.VadProcessor
@@ -51,6 +55,7 @@ class ShieldOrchestrator(private val appContext: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val overlayManager = ScamAlertOverlayManager(appContext)
+    private val guardianManager = GuardianAlertManager(appContext)
     private val wavAudioPlayer = WavAudioPlayer()
     private val latencyTracker = LatencyTracker(nanoClock = { SystemClock.elapsedRealtimeNanos() })
 
@@ -83,16 +88,20 @@ class ShieldOrchestrator(private val appContext: Context) {
         }
 
         val audit = ZeroCloudAuditor.audit(appContext)
+        val guardianCfg = guardianManager.loadConfig()
         _uiState.update {
             it.copy(
                 scenarios = scenarios,
                 selectedScenarioId = scenarios.firstOrNull()?.id ?: "scam_bank_otp",
-                privacyAudit = audit
+                privacyAudit = audit,
+                guardianConfig = guardianCfg,
+                showGuardianSetup = !guardianCfg.onboardingCompleted
             )
         }
         refreshPermissions()
     }
 
+    @SuppressLint("MissingPermission", "DEPRECATION")
     fun refreshPermissions() {
         val hasMic = ContextCompat.checkSelfPermission(
             appContext,
@@ -108,13 +117,99 @@ class ShieldOrchestrator(private val appContext: Context) {
         } else {
             true
         }
+        val hasSms = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.SEND_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val callActive = try {
+            val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val inComm = am?.mode == AudioManager.MODE_IN_CALL || am?.mode == AudioManager.MODE_IN_COMMUNICATION
+            val tmOffhook = if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+                tm?.callState == TelephonyManager.CALL_STATE_OFFHOOK
+            } else {
+                false
+            }
+            inComm || tmOffhook
+        } catch (_: Throwable) {
+            false
+        }
 
         _uiState.update {
             it.copy(
                 hasMicPermission = hasMic,
                 hasOverlayPermission = hasOverlay,
-                hasNotificationPermission = hasNotif
+                hasNotificationPermission = hasNotif,
+                hasSmsPermission = hasSms,
+                isTelephonyCallActive = callActive
             )
+        }
+    }
+
+    fun openGuardianSetup() {
+        _uiState.update { it.copy(showGuardianSetup = true, guardianStatusMessage = null) }
+    }
+
+    fun dismissGuardianSetup(skipOnboarding: Boolean) {
+        if (skipOnboarding) {
+            guardianManager.skipOnboarding()
+        }
+        _uiState.update {
+            it.copy(
+                showGuardianSetup = false,
+                guardianConfig = guardianManager.loadConfig()
+            )
+        }
+    }
+
+    fun saveGuardianConfig(config: GuardianConfig) {
+        guardianManager.saveConfig(config)
+        val saved = guardianManager.loadConfig()
+        _uiState.update {
+            it.copy(
+                guardianConfig = saved,
+                showGuardianSetup = false,
+                guardianStatusMessage = if (saved.isConfigured) {
+                    "Guardian active: offline SMS alerts enabled for ${saved.profileType.label}"
+                } else {
+                    "Guardian alert preferences saved"
+                }
+            )
+        }
+    }
+
+    fun sendTestGuardianSms(draftConfig: GuardianConfig) {
+        guardianManager.saveConfig(draftConfig)
+        val saved = guardianManager.loadConfig()
+        val outcome = guardianManager.sendTestAlert(saved)
+        val msg = when (outcome) {
+            is GuardianSmsOutcome.Sent -> "Test offline SMS sent to ${outcome.recipient}"
+            is GuardianSmsOutcome.FallbackLaunched -> outcome.reason
+            is GuardianSmsOutcome.Skipped -> outcome.reason
+        }
+        _uiState.update { it.copy(guardianConfig = saved, guardianStatusMessage = msg) }
+    }
+
+    fun selectLiveMicSource(pref: LiveMicSourcePreference) {
+        val wasLive = _uiState.value.isShieldActive && _uiState.value.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE
+        _uiState.update { it.copy(selectedMicSource = pref, audioSourceName = pref.displayName) }
+        if (wasLive) {
+            startLiveMicShield()
+        }
+    }
+
+    fun setAsrLanguage(langCode: String) {
+        val cleaned = langCode.trim().lowercase()
+        val prev = _uiState.value.asrLanguageCode
+        if (prev == cleaned) return
+        _uiState.update { it.copy(asrLanguageCode = cleaned) }
+        scope.launch {
+            cachedWhisperAsr?.release()
+            cachedWhisperAsr = null
+            if (_uiState.value.isShieldActive && _uiState.value.mode == ShieldOperatingMode.LIVE_SPEAKERPHONE) {
+                startLiveMicShield()
+            }
         }
     }
 
@@ -147,6 +242,7 @@ class ShieldOrchestrator(private val appContext: Context) {
     fun startLiveMicShield() {
         scope.launch {
             stopInternal(clearTranscripts = true)
+            guardianManager.resetSessionCooldown()
 
             val detector = buildOrReuseDetector()
             detector.resetSession()
@@ -162,7 +258,10 @@ class ShieldOrchestrator(private val appContext: Context) {
 
             val micSource = LiveMicAudioSource(
                 audioRouter = AudioRouter(appContext),
-                enableSpeakerphone = true
+                enableSpeakerphone = true,
+                enableAec = false, // Never echo-cancel speakerphone caller downlink voice
+                enableNs = false,
+                sourcePreference = _uiState.value.selectedMicSource
             )
             activeSource = micSource
 
@@ -176,7 +275,12 @@ class ShieldOrchestrator(private val appContext: Context) {
                     oneLineReason = "Listening on speakerphone — zero audio leaves device.",
                     matchedTriggers = emptyList(),
                     transcriptEntries = emptyList(),
-                    audioHealthDetail = "Initializing Live Mic...",
+                    deadMicDetected = false,
+                    voiceEnergy = 0f,
+                    lowBandEnergy = 0f,
+                    midBandEnergy = 0f,
+                    highBandEnergy = 0f,
+                    audioHealthDetail = "Initializing Live Mic (${_uiState.value.selectedMicSource.displayName})...",
                     asrHealthDetail = asr.health.value.modelName
                 )
             }
@@ -196,6 +300,7 @@ class ShieldOrchestrator(private val appContext: Context) {
         scope.launch {
             val scenario = _uiState.value.scenarios.firstOrNull { it.id == scenarioId } ?: return@launch
             stopInternal(clearTranscripts = true)
+            guardianManager.resetSessionCooldown()
             latencyTracker.clearPendingForScenario(scenario.id)
 
             val detector = buildOrReuseDetector()
@@ -271,6 +376,7 @@ class ShieldOrchestrator(private val appContext: Context) {
     fun stopAndWipeSession() {
         scope.launch {
             stopInternal(clearTranscripts = true)
+            guardianManager.resetSessionCooldown()
             _uiState.update {
                 it.copy(
                     isShieldActive = false,
@@ -282,6 +388,11 @@ class ShieldOrchestrator(private val appContext: Context) {
                     transcriptEntries = emptyList(),
                     vadSpeechProb = 0f,
                     acousticStress = 0f,
+                    voiceEnergy = 0f,
+                    lowBandEnergy = 0f,
+                    midBandEnergy = 0f,
+                    highBandEnergy = 0f,
+                    deadMicDetected = false,
                     audioHealthDetail = "Wiped & Idle"
                 )
             }
@@ -303,7 +414,13 @@ class ShieldOrchestrator(private val appContext: Context) {
 
         sessionJobs += scope.launch {
             source.health.collect { health ->
-                _uiState.update { it.copy(audioHealthDetail = health.detail) }
+                _uiState.update {
+                    it.copy(
+                        audioHealthDetail = health.detail,
+                        deadMicDetected = health.deadMicDetected,
+                        audioSourceName = health.audioSourceName
+                    )
+                }
             }
         }
 
@@ -324,10 +441,15 @@ class ShieldOrchestrator(private val appContext: Context) {
         sessionJobs += scope.launch {
             vadSegmenter.vadEvents.collect { ev ->
                 latestAcousticStress = ev.features.stressScore
+                val normalizedDb = ((ev.features.rmsDb + 55f) / 45f).coerceIn(0f, 1f)
                 _uiState.update {
                     it.copy(
                         vadSpeechProb = ev.speechProbability,
-                        acousticStress = ev.features.stressScore
+                        acousticStress = ev.features.stressScore,
+                        voiceEnergy = normalizedDb,
+                        lowBandEnergy = ev.features.lowBandEnergy,
+                        midBandEnergy = ev.features.midBandEnergy,
+                        highBandEnergy = ev.features.highBandEnergy
                     )
                 }
             }
@@ -343,6 +465,7 @@ class ShieldOrchestrator(private val appContext: Context) {
                 )
 
                 var newMeasurement = _uiState.value.latestMeasurement
+                var newGuardianMsg = _uiState.value.guardianStatusMessage
                 if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
                     val renderNanos = SystemClock.elapsedRealtimeNanos()
                     val recorded = latencyTracker.onAlertRendered(scenarioId, renderNanos)
@@ -353,6 +476,15 @@ class ShieldOrchestrator(private val appContext: Context) {
                         oneLineReason = verdict.oneLineReason,
                         latencyMs = recorded?.latencyMs ?: newMeasurement?.latencyMs
                     )
+                    when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
+                        is GuardianSmsOutcome.Sent -> {
+                            newGuardianMsg = "Guardian SMS sent to ${smsResult.recipient}"
+                        }
+                        is GuardianSmsOutcome.FallbackLaunched -> {
+                            newGuardianMsg = smsResult.reason
+                        }
+                        is GuardianSmsOutcome.Skipped -> Unit
+                    }
                 }
 
                 val uiItem = TranscriptUiItem(
@@ -373,7 +505,8 @@ class ShieldOrchestrator(private val appContext: Context) {
                         matchedTriggers = verdict.matchedTriggers,
                         transcriptEntries = updatedList,
                         latestMeasurement = newMeasurement,
-                        allMeasurements = latencyTracker.measurements.value
+                        allMeasurements = latencyTracker.measurements.value,
+                        guardianStatusMessage = newGuardianMsg
                     )
                 }
             }
@@ -426,7 +559,7 @@ class ShieldOrchestrator(private val appContext: Context) {
 
         val created = SherpaOnnxAsrEngine(
             assetManager = appContext.assets,
-            config = AsrConfig(),
+            config = AsrConfig(language = _uiState.value.asrLanguageCode),
             nanoClock = { SystemClock.elapsedRealtimeNanos() }
         )
         _uiState.update { it.copy(asrHealthDetail = "Loading Whisper Tiny INT8...") }
