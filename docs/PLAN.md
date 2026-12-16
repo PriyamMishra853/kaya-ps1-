@@ -40,7 +40,7 @@ kaya-ps1-/
 | **Phase 2** | Hour 3–6 | On-Device Hinglish ASR & Script Normalizer | `[x] DONE` | `sherpa-onnx` static-link AAR (`v2.0.4`) + Whisper Tiny INT8 + `HinglishNormalizer` + `TranscriptOverlapDeduper` + `AsrPipelineCoordinator`; 7/7 `:core-asr` tests pass; APK builds cleanly |
 | **Phase 3** | Hour 6–9 | Hybrid Scam Engine, Tactic State Machine & 1-Line Explainer | `[x] DONE` | `scam_ontology_v1.json` + Tier 1 fuzzy + Tier 2 `scam_intent_v1.onnx` + `TacticStateMachine` + `OneLineExplainer`; 10/10 `:core-scam` tests pass (`0` false positives) |
 | **Phase 4** | Hour 9–11 | Intervention Overlay UI, Latency HUD & Zero-Internet Hardening | `[x] DONE` | `DemoScenarioRepository` + `LatencyTracker` + `ShieldOrchestrator` + `CallShieldForegroundService` + `ScamAlertOverlayManager` + `ZeroCloudAuditor` + Compose Dashboard; 25/25 tests pass; APK builds cleanly |
-| **Phase 5** | Hour 11–12 | Full Test Matrix, Latency Recording & Demo Rehearsal | `[ ] NEXT` | Run full verification matrix, build release/demo APK, generate `docs/DEMO_SCRIPT.md` + `README.md`, and verify on ADB device if connected |
+| **Phase 5** | Hour 11–12 | Full Test Matrix, Latency Recording & Demo Rehearsal | `[x] DONE` | Zero-warning `--rerun-tasks` clean build; `26/26` unit & integration tests pass; `README.md` & `docs/DEMO_SCRIPT.md` added; APK (`190M`) & zero-`INTERNET` permissions verified |
 
 ---
 

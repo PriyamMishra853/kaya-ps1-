@@ -1,0 +1,32 @@
+package com.kaya.scamshield
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class PrivacyManifestGuardTest {
+
+    @Test
+    fun `manifest strictly omits internet permissions and disables cloud backup`() {
+        val manifestFile = listOf(
+            File("src/main/AndroidManifest.xml"),
+            File("app/src/main/AndroidManifest.xml")
+        ).firstOrNull { it.exists() } ?: error("AndroidManifest.xml not found in test working dir")
+
+        val rawXml = manifestFile.readText(Charsets.UTF_8)
+        val xmlWithoutComments = Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL).replace(rawXml, "")
+        assertFalse(
+            "APK must never declare android.permission.INTERNET",
+            xmlWithoutComments.contains("android.permission.INTERNET")
+        )
+        assertFalse(
+            "APK must never declare android.permission.ACCESS_NETWORK_STATE",
+            xmlWithoutComments.contains("android.permission.ACCESS_NETWORK_STATE")
+        )
+        assertTrue(
+            "APK must explicitly disable cloud backup (allowBackup=false)",
+            xmlWithoutComments.contains("""android:allowBackup="false"""")
+        )
+    }
+}

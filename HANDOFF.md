@@ -1,57 +1,45 @@
 # Session Handoff — Live Scam-Call Shield (PS1)
 
-> **Purpose**: If AI usage limits or context resets occur at any point, read this file and `docs/PLAN.md` first to resume from the exact checkpoint without repeating work.
+> **Purpose**: Complete project checkpoint & handoff reference. All 6 planned phases (Phase 0 through Phase 5) are complete and verified.
 
 ---
 
 ## Current State
 
-- **Last Completed Phases**: **Phase 0**, **Phase 1**, **Phase 2**, **Phase 3**, and **Phase 4** — **COMPLETED & VERIFIED**
-- **Next Phase to Execute**: **Phase 5 (Hour 11–12) — Full Test Matrix, Latency Recording & Demo Rehearsal**
-- **Build & Test Status**:
-  - `./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :benchmark-harness:testDebugUnitTest :app:assembleDebug` → **BUILD SUCCESSFUL**
-  - **Total Unit Tests Passing**: **25 / 25** (`:core-audio`: 7/7, `:core-asr`: 7/7, `:core-scam`: 10/10, `:benchmark-harness`: 1/1 end-to-end 6-scenario integration)
-  - `android/app/build/outputs/apk/debug/app-debug.apk` → **190M**
-  - `aapt2 dump permissions` → Confirmed **no `INTERNET` or `ACCESS_NETWORK_STATE` permission**.
+- **Status**: **ALL PHASES COMPLETE (Phase 0 – Phase 5)**
+- **Final Clean Build & Test Verification (`--rerun-tasks`)**:
+  - `./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :benchmark-harness:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug --rerun-tasks` → **BUILD SUCCESSFUL** (`137` tasks executed, `0` warnings, `0` errors)
+  - **Total Tests Passing**: **26 / 26** (`0` skipped, `0` failures, `0` errors):
+    - `:core-audio`: `7 / 7` (`PcmRingBufferTest`: 3, `VadSegmenterAndStressTest`: 2, `WavParserAndDeterministicSourceTest`: 2)
+    - `:core-asr`: `7 / 7` (`HinglishNormalizerTest`: 4, `TranscriptOverlapDeduperTest`: 2, `ScriptedDemoAsrAndCoordinatorTest`: 1)
+    - `:core-scam`: `10 / 10` (`HybridScamDetectorTest`: 8, `Tier1FuzzyMatcherTest`: 2)
+    - `:benchmark-harness`: `1 / 1` (`DemoScenarioRepositoryAndLatencyTrackerTest`: 6-scenario end-to-end integration)
+    - `:app`: `1 / 1` (`PrivacyManifestGuardTest`: verifies zero `INTERNET`/`ACCESS_NETWORK_STATE` & `allowBackup="false"`)
+  - **APK Output**: `android/app/build/outputs/apk/debug/app-debug.apk` (`190M`)
+  - **ADB Device Check**: No Android device/emulator attached during build session (`adb devices -l` empty). On-device installation ready via `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+  - **APK Permission Audit (`aapt2 dump permissions`)**: Confirmed zero `INTERNET` and zero `ACCESS_NETWORK_STATE` permissions.
 
 ---
 
-## Completed Deliverables (Phase 4)
+## Key Documentation & Entry Points
 
-### Benchmark & Telemetry Harness (`android/benchmark-harness/`)
-- `BenchmarkModels.kt` — `TriggerMarker`, `DemoScenario`, `LatencyMeasurement` (`withinSla = latencyMs < 3000L`).
-- `DemoScenarioRepository.kt` — Parses `assets/demo_audio/demo_scenarios.json` into 6 demo tracks cleanly across Android & JVM tests.
-- `LatencyTracker.kt` — Monotonic nanosecond stopwatch tracking `t_trigger_spoken -> t_alert_rendered`.
-- `DemoScenarioRepositoryAndLatencyTrackerTest.kt` — End-to-end 6-scenario pipeline integration test across `:core-audio` → `:core-asr` → `:core-scam` → `:benchmark-harness`.
-
-### Foreground Service, Overlay & Compose Dashboard (`android/app/`)
-- `ShieldUiState.kt` — Immutable UI state (`ShieldOperatingMode`, `TranscriptUiItem`, `PrivacyAuditReport`).
-- `ZeroCloudAuditor.kt` — Runtime permission & local model verification badge (`0 NET PERMS`, `4/4` assets verified).
-- `WavAudioPlayer.kt` — Optional `AudioTrack` speaker playback for deterministic stage demos.
-- `ScamAlertOverlayManager.kt` — `SYSTEM_ALERT_WINDOW` floating top warning banner with 1-line explanation + `ms` latency pill + `VibrationEffect` + `ToneGenerator`, with automatic fallback to `NotificationCompat` High-Priority Heads-Up notification.
-- `ShieldOrchestrator.kt` — Binds `LiveMicAudioSource` / `DeterministicWavAudioSource` → `VadSegmenter` (`SileroVadProcessor`) → `AsrPipelineCoordinator` (`SherpaOnnxAsrEngine` / `ScriptedDemoAsrEngine`) → `HybridScamDetector` (`OnnxTier2Scorer`) → `LatencyTracker` + zero-retention memory wipe.
-- `CallShieldForegroundService.kt` — Sticky `FOREGROUND_SERVICE_TYPE_MICROPHONE` service + `PowerManager.OnThermalStatusChangedListener` (API 29+).
-- `ShieldDashboardScreen.kt` & `MainActivity.kt` — Jetpack Compose HUD with 3-stage Tactic Escalation stepper, 1-line explanation card, 6 one-tap demo scenarios, live VAD/stress meters, ephemeral transcript console, and SLA latency benchmark table.
+- `README.md` — Project overview, architecture diagram, repo map, model fetch & build/test instructions.
+- `docs/PLAN.md` — Master architecture & 12-hour phased execution tracker (all phases `[x] DONE`).
+- `docs/DEMO_SCRIPT.md` — 3-minute hackathon stage choreography & troubleshooting runbook.
+- `tools/fetch_models.sh` — Restores `sherpa-onnx` AAR (`v2.0.4`) and Whisper Tiny INT8 ONNX assets on a fresh clone.
+- `tools/demo-audio-generator/generate_demo_wavs.py` — Regenerates deterministic 16 kHz PCM demo WAVs (`USE_MACOS_SAY=1` for macOS TTS speech tracks).
+- `tools/scam-model-trainer/train_and_export_onnx.py` — Retrains & exports `scam_intent_v1.onnx` and `scam_intent_weights_v1.json`.
 
 ---
 
-## Verified Build & Test Environment Notes
+## Verified Build & Install Commands
 
-- **JAVA_HOME**: `/opt/homebrew/Cellar/openjdk@17/17.0.21.0.2/libexec/openjdk.jdk/Contents/Home`
-- **GRADLE_USER_HOME**: `/tmp/gradle-home`
-- **Offline Build & Test Command** (`BypassSandbox: true` required for Gradle single-use daemon localhost socket):
-  ```bash
-  export JAVA_HOME=/opt/homebrew/Cellar/openjdk@17/17.0.21.0.2/libexec/openjdk.jdk/Contents/Home
-  export GRADLE_USER_HOME=/tmp/gradle-home
-  cd android && ./gradlew --offline --no-daemon :core-audio:testDebugUnitTest :core-asr:testDebugUnitTest :core-scam:testDebugUnitTest :benchmark-harness:testDebugUnitTest :app:assembleDebug
-  ```
+```bash
+export JAVA_HOME=/opt/homebrew/Cellar/openjdk@17/17.0.21.0.2/libexec/openjdk.jdk/Contents/Home
+export GRADLE_USER_HOME=/tmp/gradle-home
+cd android
+./gradlew --offline --no-daemon testDebugUnitTest :app:assembleDebug
 
----
-
-## Exact Next Step (Phase 5 Resume Pointer)
-
-Execute **Phase 5 (Hour 11–12) — Final Verification, Documentation & Demo Readiness**:
-1. Clean up the minor `FLAG_SHOW_WHEN_LOCKED` deprecation warning in `ScamAlertOverlayManager.kt` (keep zero compiler warnings across all modules).
-2. Add a root `README.md` (clean professional repo overview, architecture diagram, build/test instructions, privacy guarantee proof) and `docs/DEMO_SCRIPT.md` (exact 3-minute hackathon judge demo choreography + fallback runbook).
-3. Run a full clean verification pass across all unit tests (`:core-audio`, `:core-asr`, `:core-scam`, `:benchmark-harness`, `:app:testDebugUnitTest` if any), check connected `adb devices` (and install/smoke-test `app-debug.apk` if a device/emulator is attached), and verify `aapt2 dump permissions`.
-4. Mark Phase 5 `[x] DONE` in `docs/PLAN.md`, finalize `HANDOFF.md`, and commit & push to `origin/main`.
+# Install onto USB-connected Android phone (API 26+)
+~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
