@@ -1,0 +1,47 @@
+package com.kaya.scamshield.asr
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HinglishNormalizerTest {
+
+    @Test
+    fun `transliterates mixed Devanagari and English into canonical Hinglish`() {
+        val raw = "आपका bank account दो घंटे में band हो जाएगा, अपना ओटीपी बताइए"
+        val normalized = HinglishNormalizer.normalize(raw)
+
+        assertTrue("Expected 'bank account' in '$normalized'", normalized.contains("bank account"))
+        assertTrue("Expected 'band' in '$normalized'", normalized.contains("band"))
+        assertTrue("Expected 'otp' in '$normalized'", normalized.contains("otp"))
+        assertTrue("Expected 'bataiye' in '$normalized'", normalized.contains("bataiye"))
+    }
+
+    @Test
+    fun `canonicalizes Whisper phonetic drift and spaced acronyms`() {
+        val raw = "Sir k.y.c pending hai, oh tee pee aur u.p.i p i n share kijiye via any desk"
+        val normalized = HinglishNormalizer.normalize(raw)
+
+        assertTrue(normalized.contains("kyc"))
+        assertTrue(normalized.contains("otp"))
+        assertTrue(normalized.contains("upi"))
+        assertTrue(normalized.contains("pin"))
+        assertTrue(normalized.contains("anydesk"))
+    }
+
+    @Test
+    fun `canonicalizes authority acronyms and strips Whisper artifacts`() {
+        val raw = "[BLANK_AUDIO] (music) see bee eye aur tea are ay eye notice hai डिजिटल अरेस्ट"
+        val normalized = HinglishNormalizer.normalize(raw)
+
+        assertEquals("cbi aur trai notice hai digital arrest", normalized)
+    }
+
+    @Test
+    fun `converts Devanagari digits and a_c shorthand`() {
+        val raw = "२४ ghante mein a/c block hoga"
+        val normalized = HinglishNormalizer.normalize(raw)
+
+        assertEquals("24 ghante mein account block hoga", normalized)
+    }
+}

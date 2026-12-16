@@ -23,6 +23,8 @@ __pycache__/
 .venv/
 venv/
 
-# Large downloaded binary models (keep small <25MB assets or stage via script)
+# Large downloaded binary models & third-party AARs (restored deterministically via tools/fetch_models.sh)
 *.gguf
 *.bin
+android/app/src/main/assets/models/whisper/
+android/thirdparty-sherpa/*.aar

@@ -45,7 +45,14 @@ android {
         compose = true
     }
 
+    androidResources {
+        noCompress += setOf("onnx")
+    }
+
     packaging {
+        jniLibs {
+            pickFirsts += setOf("**/libonnxruntime.so")
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

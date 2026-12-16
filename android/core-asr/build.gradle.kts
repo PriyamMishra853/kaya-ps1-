@@ -23,6 +23,7 @@ android {
 
 dependencies {
     implementation(project(":core-audio"))
+    implementation(project(":thirdparty-sherpa"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
 
