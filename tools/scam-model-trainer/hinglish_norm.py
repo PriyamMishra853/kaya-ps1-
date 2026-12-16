@@ -47,33 +47,67 @@ VIRAMA = "्"
 NUKTA = "़"
 
 ARTIFACT_REGEX = re.compile(r"\[[^\]]*\]|\([^)]*\)")
+NUMBER_COMMA_REGEX = re.compile(r"(\d),(\d)")
 PUNCT_CLEAN_REGEX = re.compile(r"[^\w\s/+]", flags=re.UNICODE)
 MULTI_SPACE_REGEX = re.compile(r"\s+")
 
 # Phonetic & ASR-drift canonicalization (mirrored in Android HinglishNormalizer.kt)
 PHONETIC_REWRITES = [
     (re.compile(r"\bo[\s.\-]*t[\s.\-]*p\b"), "otp"),
-    (re.compile(r"\b(?:oh\s+tee\s+pee|otpee|oteepee|o\s+tipi|oteepi|autipi|otipi)\b"), "otp"),
+    (re.compile(r"\b(?:oh\s+tee\s+pee|otpee|oteepee|o\s+tipi|oteepi|autipi|otipi|o\s+d\s+p|o\s+t\s+b|odp|otb)\b"), "otp"),
     (re.compile(r"\bu[\s.\-]*p[\s.\-]*i\b"), "upi"),
-    (re.compile(r"\b(?:you\s+pee\s+eye|yoopeeai|yupiai|yupeeai)\b"), "upi"),
+    (re.compile(r"\b(?:you\s+pee\s+eye|yoopeeai|yupiai|yupeeai|yoopeeaaee)\b"), "upi"),
     (re.compile(r"\bp[\s.\-]*i[\s.\-]*n\b"), "pin"),
     (re.compile(r"\b(?:pee\s+eye\s+en)\b"), "pin"),
     (re.compile(r"\bk[\s.\-]*y[\s.\-]*c\b"), "kyc"),
-    (re.compile(r"\b(?:kay\s+why\s+see|kevaishi|kevaisi|kewaishi|kewaisi)\b"), "kyc"),
+    (re.compile(r"\b(?:kay\s+why\s+see|kevaishi|kevaisi|kewaishi|kewaisi|kevaaeesee)\b"), "kyc"),
     (re.compile(r"\bc[\s.\-]*v[\s.\-]*v\b"), "cvv"),
     (re.compile(r"\bc[\s.\-]*b[\s.\-]*i\b"), "cbi"),
-    (re.compile(r"\b(?:see\s+bee\s+eye|seebeeai|sibiayi|seebiayi)\b"), "cbi"),
+    (re.compile(r"\b(?:see\s+bee\s+eye|seebeeai|sibiayi|seebiayi|seebeeaaee)\b"), "cbi"),
     (re.compile(r"\bt[\s.\-]*r[\s.\-]*a[\s.\-]*i\b"), "trai"),
-    (re.compile(r"\b(?:tea\s+are\s+ay\s+eye|tiraai|traai)\b"), "trai"),
-    (re.compile(r"\b(?:any\s+desk|ani\s*desk|annie\s*desk|enidesk|eni\s+desk|ainidesk)\b"), "anydesk"),
+    (re.compile(r"\b(?:tea\s+are\s+ay\s+eye|tiraai|traai|teeaaraaee)\b"), "trai"),
+    (re.compile(r"\btry\b(?=\s+(?:telecom|verification|vigilance|sim|number|department|desk|authority))"), "trai"),
+    (re.compile(r"\b(?:esabeeaaee|es\s+bee\s+aai|es\s+b\s+i)\b"), "sbi"),
+    (re.compile(r"\b(?:echadeeephasee|ech\s+dee\s+ef\s+see)\b"), "hdfc"),
+    (re.compile(r"\b(?:aaeeseeaaeeseeaaee|eye\s+see\s+eye\s+see\s+eye)\b"), "icici"),
+    (re.compile(r"\b(?:eteeem|e\s+tee\s+em|a\s+t\s+m)\b"), "atm"),
+    (re.compile(r"\b(?:eeemaaaee|e\s+em\s+eye)\b"), "emi"),
+    (re.compile(r"\b(?:any\s+desk|ani\s*desk|annie\s*desk|anee\s*desk|enidesk|eni\s+desk|ainidesk)\b"), "anydesk"),
     (re.compile(r"\b(?:team\s+viewer|teem\s*viewer|teemviuar|timviuar)\b"), "teamviewer"),
-    (re.compile(r"\b(?:quick\s+support|quik\s*support|kvik\s*saport)\b"), "quicksupport"),
+    (re.compile(r"\b(?:quick\s+support|quik\s*support|kvik\s*saport|kviksaport)\b"), "quicksupport"),
     (re.compile(r"\b(?:fed\s+ex|phedex|phedeks)\b"), "fedex"),
     (re.compile(r"\b(?:whats\s+app|vhatsapp|vaatsaap)\b"), "whatsapp"),
     (re.compile(r"\b(?:dijital\s+arest|digital\s+arest)\b"), "digital arrest"),
     (re.compile(r"\b(?:adhaar|adhar|aadhar|aadhaar|aadhaar\s+kard)\b"), "aadhaar"),
     (re.compile(r"\b(?:a/c|a\s+c)\b"), "account"),
     (re.compile(r"\b(?:khata|khaata)\b"), "khata"),
+    (re.compile(r"\bbaink\b"), "bank"),
+    (re.compile(r"\bkabhee\b"), "kabhi"),
+    (re.compile(r"\bnaheen\b"), "nahi"),
+    (re.compile(r"\b(?:maangataa|maangata)\b"), "maangta"),
+    (re.compile(r"\bpaasavard\b"), "password"),
+    (re.compile(r"\bblok\b"), "block"),
+    (re.compile(r"\barest\b"), "arrest"),
+    (re.compile(r"\b(?:vaarent|vareent|vaarant)\b"), "warrant"),
+    (re.compile(r"\b(?:sekyoritee|sekyooritee)\b"), "security"),
+    (re.compile(r"\b(?:dipojit|dipozeit)\b"), "deposit"),
+    (re.compile(r"\bdijit\b"), "digit"),
+    (re.compile(r"\b(?:eksapaayard|expyred)\b"), "expired"),
+    (re.compile(r"\bparamaanentalee\b"), "permanently"),
+    (re.compile(r"\b(?:polees|pulees)\b"), "police"),
+    (re.compile(r"\bdipaartament\b"), "department"),
+    (re.compile(r"\bkaard\b"), "card"),
+    (re.compile(r"\bkredit\b"), "credit"),
+    (re.compile(r"\bphon\b"), "phone"),
+    (re.compile(r"\babhee\b"), "abhi"),
+    (re.compile(r"\b(?:aapakaa|aapaka)\b"), "aapka"),
+    (re.compile(r"\baapake\b"), "aapke"),
+    (re.compile(r"\baapase\b"), "aapse"),
+    (re.compile(r"\bbhee\b"), "bhi"),
+    (re.compile(r"\bkarane\b"), "karne"),
+    (re.compile(r"\brokane\b"), "rokne"),
+    (re.compile(r"\brakhen\b"), "rakhein"),
+    (re.compile(r"\blie\b"), "liye"),
     (re.compile(r"\b(?:turant|turaant|abhi\s+ke\s+abhi)\b"), "turant"),
     (re.compile(r"\b(?:bataiye|batao|bataaie|bataye)\b"), "bataiye"),
     (re.compile(r"\b(?:bhejiye|bhejo|bhej\s+do)\b"), "bhejiye"),
@@ -82,6 +116,13 @@ PHONETIC_REWRITES = [
     (re.compile(r"\belectriccity\b"), "electricity"),
     (re.compile(r"\bb!\s*ii\b"), "bill"),
 ]
+
+CONTEXTUAL_OMP_BEFORE = re.compile(
+    r"\b(?:share|bataiye|batao|batana|bhejiye|bhej|send|enter|verify|confirm|digit|number|bank|kyc|account|pin|apna)\b.{0,28}\bomp\b"
+)
+CONTEXTUAL_OMP_AFTER = re.compile(
+    r"\bomp\b.{0,28}\b(?:share|bataiye|batao|batana|bhejiye|bhej|send|enter|verify|confirm|number|pin|aaya|code)\b"
+)
 
 SMS_WRAPPER_PREFIX_RE = re.compile(
     r"^(?:urgent|final\s+reminder|action\s+required|critical\s+notice|important|notice|warning|immediate\s+action)\s*:\s*",
@@ -154,6 +195,7 @@ def normalize_hinglish(raw_text: str, strip_urls: bool = False) -> str:
     if not cleaned:
         return ""
     trans = transliterate_devanagari(cleaned).lower()
+    trans = NUMBER_COMMA_REGEX.sub(r"\1\2", trans)
     trans = trans.replace("a/c", " account ").replace("_", " ")
     trans = PUNCT_CLEAN_REGEX.sub(" ", trans)
     # Isolate '/' and '+' slightly only if standalone, keep word pieces clean
@@ -161,6 +203,8 @@ def normalize_hinglish(raw_text: str, strip_urls: bool = False) -> str:
     trans = MULTI_SPACE_REGEX.sub(" ", trans).strip()
     for pat, repl in PHONETIC_REWRITES:
         trans = pat.sub(repl, trans)
+    if CONTEXTUAL_OMP_BEFORE.search(trans) or CONTEXTUAL_OMP_AFTER.search(trans):
+        trans = re.sub(r"\bomp\b", "otp", trans)
     return MULTI_SPACE_REGEX.sub(" ", trans).strip()
 
 

@@ -48,6 +48,7 @@ object HinglishNormalizer {
     private const val NUKTA = '़'
 
     private val ARTIFACT_REGEX = Regex("""\[[^\]]*\]|\([^)]*\)""")
+    private val NUMBER_COMMA_REGEX = Regex("""(\d),(\d)""")
     private val PUNCT_CLEAN_REGEX = Regex("""[^\p{L}\p{N}\s/+]""")
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
 
@@ -56,25 +57,58 @@ object HinglishNormalizer {
         Regex("""\bo[\s.\-]*t[\s.\-]*p\b""") to "otp",
         Regex("""\b(?:oh\s+tee\s+pee|otpee|oteepee|o\s+tipi|oteepi|autipi|otipi|o\s+d\s+p|o\s+t\s+b|odp|otb)\b""") to "otp",
         Regex("""\bu[\s.\-]*p[\s.\-]*i\b""") to "upi",
-        Regex("""\b(?:you\s+pee\s+eye|yoopeeai|yupiai|yupeeai)\b""") to "upi",
+        Regex("""\b(?:you\s+pee\s+eye|yoopeeai|yupiai|yupeeai|yoopeeaaee)\b""") to "upi",
         Regex("""\bp[\s.\-]*i[\s.\-]*n\b""") to "pin",
         Regex("""\b(?:pee\s+eye\s+en)\b""") to "pin",
         Regex("""\bk[\s.\-]*y[\s.\-]*c\b""") to "kyc",
-        Regex("""\b(?:kay\s+why\s+see|kevaishi|kevaisi|kewaishi|kewaisi)\b""") to "kyc",
+        Regex("""\b(?:kay\s+why\s+see|kevaishi|kevaisi|kewaishi|kewaisi|kevaaeesee)\b""") to "kyc",
         Regex("""\bc[\s.\-]*v[\s.\-]*v\b""") to "cvv",
         Regex("""\bc[\s.\-]*b[\s.\-]*i\b""") to "cbi",
-        Regex("""\b(?:see\s+bee\s+eye|seebeeai|sibiayi|seebiayi)\b""") to "cbi",
+        Regex("""\b(?:see\s+bee\s+eye|seebeeai|sibiayi|seebiayi|seebeeaaee)\b""") to "cbi",
         Regex("""\bt[\s.\-]*r[\s.\-]*a[\s.\-]*i\b""") to "trai",
-        Regex("""\b(?:tea\s+are\s+ay\s+eye|tiraai|traai)\b""") to "trai",
-        Regex("""\b(?:any\s+desk|ani\s*desk|annie\s*desk|enidesk|eni\s+desk|ainidesk)\b""") to "anydesk",
+        Regex("""\b(?:tea\s+are\s+ay\s+eye|tiraai|traai|teeaaraaee)\b""") to "trai",
+        Regex("""\btry\b(?=\s+(?:telecom|verification|vigilance|sim|number|department|desk|authority))""") to "trai",
+        Regex("""\b(?:esabeeaaee|es\s+bee\s+aai|es\s+b\s+i)\b""") to "sbi",
+        Regex("""\b(?:echadeeephasee|ech\s+dee\s+ef\s+see)\b""") to "hdfc",
+        Regex("""\b(?:aaeeseeaaeeseeaaee|eye\s+see\s+eye\s+see\s+eye)\b""") to "icici",
+        Regex("""\b(?:eteeem|e\s+tee\s+em|a\s+t\s+m)\b""") to "atm",
+        Regex("""\b(?:eeemaaaee|e\s+em\s+eye)\b""") to "emi",
+        Regex("""\b(?:any\s+desk|ani\s*desk|annie\s*desk|anee\s*desk|enidesk|eni\s+desk|ainidesk)\b""") to "anydesk",
         Regex("""\b(?:team\s+viewer|teem\s*viewer|teemviuar|timviuar)\b""") to "teamviewer",
-        Regex("""\b(?:quick\s+support|quik\s*support|kvik\s*saport)\b""") to "quicksupport",
+        Regex("""\b(?:quick\s+support|quik\s*support|kvik\s*saport|kviksaport)\b""") to "quicksupport",
         Regex("""\b(?:fed\s+ex|phedex|phedeks)\b""") to "fedex",
         Regex("""\b(?:whats\s+app|vhatsapp|vaatsaap)\b""") to "whatsapp",
         Regex("""\b(?:dijital\s+arest|digital\s+arest)\b""") to "digital arrest",
         Regex("""\b(?:adhaar|adhar|aadhar|aadhaar|aadhaar\s+kard)\b""") to "aadhaar",
         Regex("""\b(?:a/c|a\s+c)\b""") to "account",
         Regex("""\b(?:khata|khaata)\b""") to "khata",
+        Regex("""\bbaink\b""") to "bank",
+        Regex("""\bkabhee\b""") to "kabhi",
+        Regex("""\bnaheen\b""") to "nahi",
+        Regex("""\b(?:maangataa|maangata)\b""") to "maangta",
+        Regex("""\bpaasavard\b""") to "password",
+        Regex("""\bblok\b""") to "block",
+        Regex("""\barest\b""") to "arrest",
+        Regex("""\b(?:vaarent|vareent|vaarant)\b""") to "warrant",
+        Regex("""\b(?:sekyoritee|sekyooritee)\b""") to "security",
+        Regex("""\b(?:dipojit|dipozeit)\b""") to "deposit",
+        Regex("""\bdijit\b""") to "digit",
+        Regex("""\b(?:eksapaayard|expyred)\b""") to "expired",
+        Regex("""\bparamaanentalee\b""") to "permanently",
+        Regex("""\b(?:polees|pulees)\b""") to "police",
+        Regex("""\bdipaartament\b""") to "department",
+        Regex("""\bkaard\b""") to "card",
+        Regex("""\bkredit\b""") to "credit",
+        Regex("""\bphon\b""") to "phone",
+        Regex("""\babhee\b""") to "abhi",
+        Regex("""\b(?:aapakaa|aapaka)\b""") to "aapka",
+        Regex("""\baapake\b""") to "aapke",
+        Regex("""\baapase\b""") to "aapse",
+        Regex("""\bbhee\b""") to "bhi",
+        Regex("""\bkarane\b""") to "karne",
+        Regex("""\brokane\b""") to "rokne",
+        Regex("""\brakhen\b""") to "rakhein",
+        Regex("""\blie\b""") to "liye",
         Regex("""\b(?:turant|turaant|abhi\s+ke\s+abhi)\b""") to "turant",
         Regex("""\b(?:bataiye|batao|bataaie|bataye)\b""") to "bataiye",
         Regex("""\b(?:bhejiye|bhejo|bhej\s+do)\b""") to "bhejiye"
@@ -100,6 +134,7 @@ object HinglishNormalizer {
 
         val transliterated = transliterateDevanagari(cleaned)
         var lower = transliterated.lowercase()
+            .let { NUMBER_COMMA_REGEX.replace(it, "$1$2") }
             .replace("a/c", " account ")
             .let { PUNCT_CLEAN_REGEX.replace(it, " ") }
             .let { MULTI_SPACE_REGEX.replace(it, " ").trim() }

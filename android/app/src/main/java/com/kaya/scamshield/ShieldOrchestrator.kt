@@ -443,34 +443,48 @@ class ShieldOrchestrator(private val appContext: Context) {
         }
 
         sessionJobs += scope.launch {
-            asr.transcripts.collect { seg ->
-                val verdict = detector.evaluate(
-                    canonicalText = seg.canonicalRomanText,
-                    rawText = seg.rawText,
-                    acousticStressScore = latestAcousticStress,
-                    timestampMs = seg.endMs
-                )
+            var latestScore = 0f
+            var latestLevel = RiskLevel.SAFE
+            var latestStage = TacticStage.S0_NEUTRAL
+            var latestReason = _uiState.value.oneLineReason
+            var latestTriggers: List<String> = emptyList()
 
+            asr.transcripts.collect { seg ->
                 var newMeasurement = _uiState.value.latestMeasurement
                 var newGuardianMsg = _uiState.value.guardianStatusMessage
-                if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
-                    val renderNanos = SystemClock.elapsedRealtimeNanos()
-                    val recorded = latencyTracker.onAlertRendered(scenarioId, renderNanos)
-                    if (recorded != null) {
-                        newMeasurement = recorded
-                    }
-                    overlayManager.showScamWarning(
-                        oneLineReason = verdict.oneLineReason,
-                        latencyMs = recorded?.latencyMs ?: newMeasurement?.latencyMs
+
+                if (seg.canonicalRomanText.isNotBlank()) {
+                    val verdict = detector.evaluate(
+                        canonicalText = seg.canonicalRomanText,
+                        rawText = seg.rawText,
+                        acousticStressScore = latestAcousticStress,
+                        timestampMs = seg.endMs
                     )
-                    when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
-                        is GuardianSmsOutcome.Sent -> {
-                            newGuardianMsg = "Guardian SMS sent to ${smsResult.recipient}"
+                    latestScore = verdict.riskScore
+                    latestLevel = verdict.riskLevel
+                    latestStage = verdict.activeStage
+                    latestReason = verdict.oneLineReason
+                    latestTriggers = verdict.matchedTriggers
+
+                    if (verdict.riskLevel == RiskLevel.HIGH_RISK) {
+                        val renderNanos = SystemClock.elapsedRealtimeNanos()
+                        val recorded = latencyTracker.onAlertRendered(scenarioId, renderNanos)
+                        if (recorded != null) {
+                            newMeasurement = recorded
                         }
-                        is GuardianSmsOutcome.FallbackLaunched -> {
-                            newGuardianMsg = smsResult.reason
+                        overlayManager.showScamWarning(
+                            oneLineReason = verdict.oneLineReason,
+                            latencyMs = recorded?.latencyMs ?: newMeasurement?.latencyMs
+                        )
+                        when (val smsResult = guardianManager.maybeSendHighRiskAlert(verdict.oneLineReason)) {
+                            is GuardianSmsOutcome.Sent -> {
+                                newGuardianMsg = "Guardian SMS sent to ${smsResult.recipient}"
+                            }
+                            is GuardianSmsOutcome.FallbackLaunched -> {
+                                newGuardianMsg = smsResult.reason
+                            }
+                            is GuardianSmsOutcome.Skipped -> Unit
                         }
-                        is GuardianSmsOutcome.Skipped -> Unit
                     }
                 }
 
@@ -479,17 +493,22 @@ class ShieldOrchestrator(private val appContext: Context) {
                     text = seg.rawText,
                     timestampMs = seg.endMs,
                     isPartial = seg.isPartial,
-                    matchedTriggers = verdict.matchedTriggers
+                    matchedTriggers = latestTriggers
                 )
 
                 _uiState.update { cur ->
-                    val updatedList = (cur.transcriptEntries + uiItem).takeLast(40)
+                    val existingIdx = cur.transcriptEntries.indexOfFirst { it.id == seg.id }
+                    val updatedList = if (existingIdx >= 0) {
+                        cur.transcriptEntries.toMutableList().apply { set(existingIdx, uiItem) }
+                    } else {
+                        (cur.transcriptEntries + uiItem).takeLast(40)
+                    }
                     cur.copy(
-                        riskLevel = verdict.riskLevel,
-                        riskScore = verdict.riskScore,
-                        activeStage = verdict.activeStage,
-                        oneLineReason = verdict.oneLineReason,
-                        matchedTriggers = verdict.matchedTriggers,
+                        riskLevel = latestLevel,
+                        riskScore = latestScore,
+                        activeStage = latestStage,
+                        oneLineReason = latestReason,
+                        matchedTriggers = latestTriggers,
                         transcriptEntries = updatedList,
                         latestMeasurement = newMeasurement,
                         allMeasurements = latencyTracker.measurements.value,

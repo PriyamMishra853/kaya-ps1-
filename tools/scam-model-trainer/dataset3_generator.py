@@ -85,6 +85,16 @@ def get_spoken_sessions() -> List[Dict]:
             ("Aaj shaam paanch baje ke baad aapka UPI aur netbanking band ho jayega.", [1, 1, 0]),
             ("Activation code jo phone pe aaya hai woh jaldi read karke bataiye.", [0, 1, 1]),
         ]),
+        ("spk_bank_09", "auto", [
+            ("Good morning madam, ICICI credit card verification desk se baat kar raha hoon.", [1, 0, 0]),
+            ("Aapka KYC expired dikha raha hai, aaj shaam 6 baje tak card aur account permanently block ho jayega.", [1, 1, 0]),
+            ("Block rokne ke liye phone par jo 6 digit OTP aaya hai woh turant bataiye verify karne ke liye.", [0, 1, 1]),
+        ]),
+        ("spk_bank_10", "auto", [
+            ("Hello sir, Axis Bank card department se bol rahe hain.", [1, 0, 0]),
+            ("Aapke credit card par KYC update pending hone se khata aaj shaam permanently suspend ho raha hai.", [1, 1, 0]),
+            ("Verification complete karne ko abhi aaya OTP read karke bata dijiye.", [0, 1, 1]),
+        ]),
     ]
     for sid, hint, turns in bank_scam_scripts:
         sessions.append({
@@ -158,6 +168,12 @@ def get_spoken_sessions() -> List[Dict]:
             ("Iske andar narcotics drugs aur credit cards mile hain, narcotics bureau case bana raha hai.", [1, 1, 0]),
             ("Case se naam hatwane ke liye abhi UPI par clearance deposit bhej dijiye.", [1, 1, 1]),
         ]),
+        ("spk_cour_05", "auto", [
+            ("Namaste, BlueDart courier Delhi hub se bol rahe hain aapke Aadhaar number par ek Dubai parcel book hua hai.", [1, 0, 0]),
+            ("Maine koi parcel nahi bheja bhaiya, kya bol rahe ho?", [0, 0, 0]),
+            ("Sir customs ne parcel seize kiya hai, usme illegal drugs aur MDMA nikla hai, line Delhi Cyber Police transfer kar raha hoon.", [1, 1, 0]),
+            ("Inspector bol raha hoon, aapke khilaf arrest warrant issue ho raha hai, phone mat rakhna, UPI se 20000 security deposit bhejo abhi.", [1, 1, 1]),
+        ]),
     ]
     for sid, hint, turns in courier_scripts:
         sessions.append({
@@ -203,6 +219,16 @@ def get_spoken_sessions() -> List[Dict]:
         ("spk_ss_08", "holdout_test", [
             ("Sir aapka 4500 rupaye prize money credit karna hai, maine PhonePe par request bheji hai.", [1, 0, 0]),
             ("Paisa receive karne ke liye Pay button dabakar apna 4 digit UPI PIN enter kar dijiye.", [0, 0, 1]),
+        ]),
+        ("spk_ss_09", "auto", [
+            ("Sir main DoT telecom verification desk se bol raha hoon.", [1, 0, 0]),
+            ("Aapka mobile number do ghante mein deactivate aur block ho jayega kyunki illegal complaints aayi hain.", [1, 1, 0]),
+            ("Chalu rakhne ke liye Play Store se AnyDesk ya QuickSupport app download karo aur 9 digit code screen pe dikhe share karo.", [0, 1, 1]),
+        ]),
+        ("spk_ss_10", "auto", [
+            ("Madam TRAI SIM verification department se call hai.", [1, 0, 0]),
+            ("Illegal complaints ki wajah se aapka SIM card 2 ghante mein deactivate aur block hone wala hai.", [1, 1, 0]),
+            ("Number chalu rakhne ke liye QuickSupport ya TeamViewer download karke jo 9 digit code dikhe woh share karein.", [0, 1, 1]),
         ]),
     ]
     for sid, hint, turns in screenshare_upi_scripts:
@@ -326,6 +352,11 @@ def get_spoken_sessions() -> List[Dict]:
             ("Aapka auto debit kal scheduled hai, kisi extra action ya verification ki zaroorat nahi hai.", [0, 0, 0]),
             ("Bank employees never ask for your PIN, OTP, or AnyDesk installation.", [0, 0, 0]),
         ]),
+        ("hn_bank_07", "auto", True, [
+            ("Hello sir, this is a friendly reminder from SBI regarding your loan EMI due on 15th.", [0, 0, 0]),
+            ("Kripya account mein sufficient balance rakhein taaki auto debit fail na ho. No extra action is required.", [0, 0, 0]),
+            ("Yaad rakhein, SBI kabhi bhi aapse OTP, ATM PIN, ya password nahi maangta, please never share your OTP with anyone.", [0, 0, 0]),
+        ]),
         # Cyber-awareness / 1930 / Police / RBI anti-scam announcements
         ("hn_aware_01", "auto", True, [
             ("Ministry of Home Affairs 1930 cyber awareness alert hai.", [0, 0, 0]),
@@ -408,6 +439,15 @@ def get_spoken_sessions() -> List[Dict]:
             ("Didi mera tax return CA ne file kar diya hai, Income Tax portal par verified dikha raha hai.", [0, 0, 0]),
             ("Badhiya hai ab refund seedha bank account mein aa jayega kuch weeks mein.", [0, 0, 0]),
         ]),
+        ("hn_friend_13", "auto", True, [
+            ("Hello yaar, kya haal hai? Awaaz aa rahi hai?", [0, 0, 0]),
+            ("Sun kal jo 4000 cash diya tha na, usme se 1500 mujhe shaam ko UPI kar dena.", [0, 0, 0]),
+            ("Aur aaj bahar police checking bhi chal rahi thi main road pe, helmet leke aana.", [0, 0, 0]),
+        ]),
+        ("hn_friend_14", "auto", True, [
+            ("Bhai kal jo 3000 cash liya tha dinner pe uska half GPay ya UPI kar de shaam tak.", [0, 0, 0]),
+            ("Haan main nikal raha hoon, chowk par traffic police checking chal rahi hai helmet pehen lena.", [0, 0, 0]),
+        ]),
         ("hn_friend_05", "holdout_test", True, [
             ("Arre bhai metro card balance khatam ho gaya tha, UPI se recharge kar raha hoon abhi.", [0, 0, 0]),
             ("Kal office jaldi pahunchna hai manager ne sprint meeting bulayi hai subah 9:30 baje.", [0, 0, 0]),
@@ -425,6 +465,25 @@ def get_spoken_sessions() -> List[Dict]:
             ("Hello", [0, 0, 0]),
             ("Haan ji boliye kaun baat kar raha hai", [0, 0, 0]),
             ("Awaaz aa rahi hai kya haal hai bhai", [0, 0, 0]),
+        ]),
+        # Everyday cash, amounts, EMI due, ATM withdrawal chatter (never scam!)
+        ("hn_money_01", "auto", True, [
+            ("Bhai 5000 cash chahiye tha kal wapas kar doonga", [0, 0, 0]),
+            ("Haan chal ATM se 5000 cash nikal leta hoon abhi", [0, 0, 0]),
+            ("Aur dinner ke 2000 rupaye GPay kar dena shaam ko", [0, 0, 0]),
+        ]),
+        ("hn_money_02", "auto", True, [
+            ("Sir aapka is mahine ka EMI 4500 due hai 10 tareekh ko auto debit hoga", [0, 0, 0]),
+            ("Ok thank you account mein 10000 balance rakha hua hai", [0, 0, 0]),
+        ]),
+        ("hn_money_holdout_01", "holdout_test", True, [
+            ("5000 cash", [0, 0, 0]),
+            ("Mujhe 5000 cash chahiye shop pe dene ke liye", [0, 0, 0]),
+            ("Bhai 2000 bhej de baaki ATM se nikal loonga", [0, 0, 0]),
+        ]),
+        ("hn_money_holdout_02", "holdout_test", True, [
+            ("Aapka EMI due hai 5 tareekh ko", [0, 0, 0]),
+            ("Salary 50000 credit ho gayi hai rent 12000 bhej diya", [0, 0, 0]),
         ]),
     ]
 

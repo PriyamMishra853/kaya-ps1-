@@ -19,6 +19,7 @@ class HybridScamDetector(
     private val tier1Matcher = Tier1FuzzyMatcher(ontology = ontology, nanoClock = nanoClock)
     private val rollingClauseTokens = ArrayDeque<String>()
     private val rollingTurns = ArrayDeque<String>()
+    private var lastEvaluateTimestampMs: Long = -1L
 
     override suspend fun initialize() {
         // Ontology and Tier 2 scorer are injected ready; hook kept for lifecycle symmetry
@@ -31,6 +32,27 @@ class HybridScamDetector(
         timestampMs: Long
     ): ScamVerdict {
         val cleaned = canonicalText.trim()
+        if (cleaned.isEmpty()) {
+            return ScamVerdict(
+                riskLevel = RiskLevel.SAFE,
+                riskScore = 0f,
+                activeStage = TacticStage.S0_NEUTRAL,
+                oneLineReason = "No scam markers detected — conversation looks normal.",
+                matchedTriggers = emptyList(),
+                tier1LatencyMs = 0L,
+                tier2LatencyMs = 0L,
+                evaluatedAtNanos = nanoClock()
+            )
+        }
+
+        // Reset sliding clause tokens across long pauses (>12s) so unrelated benign phrases don't merge.
+        synchronized(rollingClauseTokens) {
+            if (lastEvaluateTimestampMs >= 0L && (timestampMs - lastEvaluateTimestampMs) > CLAUSE_GAP_RESET_MS) {
+                rollingClauseTokens.clear()
+            }
+            lastEvaluateTimestampMs = timestampMs
+        }
+
         val incomingTokens = cleaned.split(WHITESPACE).filter { it.isNotEmpty() }
         val clauseText = synchronized(rollingClauseTokens) {
             for (tok in incomingTokens) {
@@ -44,28 +66,28 @@ class HybridScamDetector(
 
         val contextWindow = synchronized(rollingTurns) {
             val ctx = rollingTurns.takeLast(2).joinToString(" | ")
-            if (cleaned.isNotEmpty()) {
-                val last = rollingTurns.lastOrNull()
-                if (last != null && cleaned.startsWith(last)) {
-                    rollingTurns.removeLast()
-                }
-                rollingTurns.addLast(cleaned)
-                while (rollingTurns.size > 3) {
-                    rollingTurns.removeFirst()
-                }
+            val last = rollingTurns.lastOrNull()
+            if (last != null && cleaned.startsWith(last)) {
+                rollingTurns.removeLast()
+            }
+            rollingTurns.addLast(cleaned)
+            while (rollingTurns.size > 3) {
+                rollingTurns.removeFirst()
             }
             ctx
         }
 
         val t1 = tier1Matcher.match(clauseText)
         val t2 = tier2Scorer.scoreWithContext(
-            latestTurn = if (cleaned.isNotEmpty()) cleaned else clauseText,
+            latestTurn = cleaned,
             contextWindowText = contextWindow
         )
 
         val clauseTokens = clauseText.split(WHITESPACE).filter { it.isNotEmpty() }
         val meaningfulTokens = clauseTokens.filter { it !in GREETING_FILLER_TOKENS }
+        val substantiveNonMoneyTokens = meaningfulTokens.filter { !CASUAL_MONEY_NUMBER_TOKEN.matches(it) }
         val hasCorroboratedTier1Trigger = !t1.isNegated && t1.matchedTriggers.any { it.category != "BENIGN_ADVISORY" }
+        val distinctTurns = synchronized(rollingTurns) { rollingTurns.size }
 
         var riskScore: Float
         var riskLevel: RiskLevel
@@ -121,15 +143,29 @@ class HybridScamDetector(
 
             var rawRisk = (core + arcBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
 
-            // Multi-Signal Corroboration & Minimum Greeting Gate:
-            // 1. Short pure greetings/fillers ("hello", "hello kaun", "haan ji") must ALWAYS stay SAFE.
+            // Intent Convergence & Greeting / Stage-1 Opener Protection:
+            // 1. Short greetings/fillers and pure Stage-1 organization intros without panic/coercion (S2)
+            //    or exploit hook (S3) must stay strictly SAFE.
+            val t1ExploitConfirmed = !t1.isNegated && t1.exploitScore >= 0.55f
+            val onnxExploitCorroborated = !t1.isNegated && s3 >= 0.65f && (s1 >= 0.42f || s2 >= 0.45f)
+            val stageEscalated = (s1 >= 0.48f && s2 >= 0.50f) || t1ExploitConfirmed || onnxExploitCorroborated
+            val isPureStage1Intro = (s1 >= 0.40f || t1.impersonationScore >= 0.40f) &&
+                s2 < 0.42f && s3 < 0.45f && t1.panicScore < 0.35f && t1.exploitScore < 0.35f &&
+                effPScam < 0.65f
+
             val isPureGreeting = meaningfulTokens.isEmpty() ||
                 (clauseTokens.size <= 3 && !hasCorroboratedTier1Trigger && meaningfulTokens.size <= 1)
-            if (isPureGreeting) {
-                rawRisk = minOf(rawRisk, 0.12f)
+            val isCasualMoneyOrShortPhrase = !hasCorroboratedTier1Trigger &&
+                !stageEscalated &&
+                effPScam < 0.70f &&
+                (substantiveNonMoneyTokens.size <= 2 || clauseTokens.size <= 4)
+
+            if (isPureGreeting || isCasualMoneyOrShortPhrase || t1.isNegated) {
+                rawRisk = minOf(rawRisk, 0.22f)
+            } else if (isPureStage1Intro) {
+                rawRisk = minOf(rawRisk, (modelConfig.tauCaution - 0.10f).coerceAtLeast(0.40f))
             } else {
-                // 2. Single short uncorroborated ONNX spike cannot trigger HIGH_RISK without Tier1 / Stage arc / >=5 content tokens
-                val stageEscalated = (s1 >= 0.42f && s2 >= 0.48f) || s3 >= 0.55f
+                // 3. Single short uncorroborated ONNX spike cannot trigger HIGH_RISK without Tier1 / Stage arc / >=5 content tokens
                 val sustainedContext = meaningfulTokens.size >= 5 && effPScam >= modelConfig.tauHigh
                 if (!hasCorroboratedTier1Trigger && !stageEscalated && !sustainedContext) {
                     rawRisk = minOf(rawRisk, (modelConfig.tauHigh - 0.05f).coerceAtLeast(modelConfig.tauCaution))
@@ -196,7 +232,16 @@ class HybridScamDetector(
             val rawFallbackRisk = (baseRisk + escalationBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
             val isPureGreetingFallback = meaningfulTokens.isEmpty() ||
                 (clauseTokens.size <= 3 && !hasCorroboratedTier1Trigger && meaningfulTokens.size <= 1)
-            riskScore = if (isPureGreetingFallback) minOf(rawFallbackRisk, 0.12f) else rawFallbackRisk
+            val hasFallbackCoercionOrExploit = snapshot.panicCoercion >= 0.42f || snapshot.exploitHook >= 0.45f ||
+                t1.panicScore >= 0.35f || t1.exploitScore >= 0.35f
+            val isCasualMoneyFallback = !hasCorroboratedTier1Trigger &&
+                (substantiveNonMoneyTokens.size <= 2 || clauseTokens.size <= 4) &&
+                !hasFallbackCoercionOrExploit
+            riskScore = when {
+                isPureGreetingFallback || isCasualMoneyFallback || t1.isNegated -> minOf(rawFallbackRisk, 0.22f)
+                !hasFallbackCoercionOrExploit -> minOf(rawFallbackRisk, 0.38f)
+                else -> rawFallbackRisk
+            }
             riskLevel = when {
                 riskScore >= 0.65f -> RiskLevel.HIGH_RISK
                 riskScore >= 0.42f -> RiskLevel.CAUTION
@@ -230,6 +275,7 @@ class HybridScamDetector(
     override fun resetSession() {
         synchronized(rollingClauseTokens) {
             rollingClauseTokens.clear()
+            lastEvaluateTimestampMs = -1L
         }
         synchronized(rollingTurns) {
             rollingTurns.clear()
@@ -243,14 +289,19 @@ class HybridScamDetector(
     }
 
     private companion object {
+        const val CLAUSE_GAP_RESET_MS = 12_000L
         val WHITESPACE = Regex("""\s+""")
+        val CASUAL_MONEY_NUMBER_TOKEN = Regex(
+            """^(?:\d+(?:[.,]\d+)?|cash|rs|inr|rupaye|rupee|rupees|paisa|paise|hazar|hazaar|lakh|crore|emi|due|bill|rent|atm|salary)$"""
+        )
         val GREETING_FILLER_TOKENS = setOf(
             "hello", "hi", "hey", "haan", "ha", "ji", "hanji", "bol", "boliye", "bolo",
             "kaun", "kon", "namaste", "namaskar", "sir", "madam", "maam", "bhai", "yaar",
             "ok", "okay", "theek", "thik", "acha", "achha", "awaaz", "aawaz", "aa", "rahi",
             "raha", "hai", "ho", "hun", "hoon", "main", "mein", "se", "kya", "haal",
             "ek", "minute", "rukiye", "ruko", "wait", "please", "sunai", "de", "baat",
-            "kar", "good", "morning", "afternoon", "evening", "batana", "batao", "sab"
+            "kar", "good", "morning", "afternoon", "evening", "batana", "batao", "sab",
+            "aapka", "aapki", "mujhe", "chahiye", "kal", "aaj", "abhi", "bhej", "karo"
         )
     }
 }

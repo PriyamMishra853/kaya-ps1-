@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Scam-Call Shield — UI/UX Test Studio (v2.3.0 Light)</title>
+  <style>
+    :root {
+      --bg-studio: #e9eef5;
+      --bg-canvas: #f4f6fa;
+      --card: #ffffff;
+      --subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --green-border: #a7f3d0;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --text: #0f172a;
+      --text-2: #475569;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; background: var(--bg-studio); color: var(--text);
+      display: flex; min-height: 100vh; justify-content: center; align-items: flex-start;
+      padding: 24px 16px; gap: 28px; flex-wrap: wrap;
+    }
+
+    /* Android Phone Frame */
+    .phone-frame {
+      width: 390px; height: 812px; border-radius: 38px;
+      background: #1e293b; padding: 11px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+      display: flex; flex-direction: column; position: relative;
+    }
+    .phone-screen {
+      flex: 1; background: var(--bg-canvas); border-radius: 28px;
+      overflow: hidden; display: flex; flex-direction: column; position: relative;
+    }
+    .status-bar {
+      height: 30px; padding: 6px 18px 0; display: flex; justify-content: space-between;
+      align-items: center; font-size: 11px; font-weight: 600; color: var(--text); background: var(--bg-canvas);
+      flex-shrink: 0;
+    }
+    .scroll-body {
+      flex: 1; overflow-y: auto; padding: 10px 14px 20px;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+    .scroll-body::-webkit-scrollbar { width: 4px; }
+    .scroll-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    /* Overlay Warning Banner */
+    .overlay-banner {
+      position: absolute; top: 34px; left: 10px; right: 10px; z-index: 40;
+      background: #b91c1c; color: white; border-radius: 14px; padding: 12px 14px;
+      box-shadow: 0 12px 28px rgba(185, 28, 28, 0.35);
+      display: none; flex-direction: column; gap: 6px; animation: slideDown 0.22s ease;
+    }
+    .overlay-banner.visible { display: flex; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    .overlay-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; }
+    .overlay-reason { font-size: 13px; font-weight: 600; line-height: 1.3; }
+    .overlay-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .overlay-btn {
+      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
+      color: white; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Header */
+    .header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--green-bg);
+      border: 1px solid var(--green-border); display: flex; align-items: center; justify-content: center;
+      color: var(--green); flex-shrink: 0; font-size: 17px;
+    }
+    .brand-title { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-pills { display: flex; gap: 5px; flex-shrink: 0; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px;
+      border-radius: 16px; font-size: 10px; font-weight: 700; white-space: nowrap;
+      border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+    }
+    .pill.green { background: var(--green-bg); border-color: var(--green-border); color: var(--green); }
+
+    /* Cards */
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 13px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); display: flex; flex-direction: column; gap: 9px;
+    }
+    .card.safe { background: var(--green-bg); border-color: var(--green-border); }
+    .card.caution { background: var(--amber-bg); border-color: var(--amber-border); }
+    .card.danger { background: var(--red-bg); border-color: var(--red-border); }
+
+    /* Hero Card */
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .hero-title { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; }
+    .risk-badge {
+      padding: 3px 8px; border-radius: 10px; font-size: 10.5px; font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap;
+    }
+    .wave-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .wave-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--text-2); }
+    .wave-bars { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+    .wbar { width: 6px; border-radius: 3px; background: #cbd5e1; transition: height 0.08s ease, background 0.15s ease; }
+
+    .dead-mic-box {
+      background: #ffffff; border: 1px solid var(--amber-border); border-radius: 10px;
+      padding: 9px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .dead-mic-msg { font-size: 11px; color: #92400e; font-weight: 500; line-height: 1.35; }
+    .chip-strip { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+    .chip-strip::-webkit-scrollbar { height: 0; }
+    .chip {
+      padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--subtle);
+      font-size: 10px; font-weight: 600; color: var(--text-2); white-space: nowrap; cursor: pointer;
+    }
+    .chip.selected { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); font-weight: 700; }
+    .chip.amber-sel { background: var(--amber-bg); border-color: var(--amber); color: #92400e; }
+
+    .reason-txt { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.35; }
+    .stage-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stage-pill {
+      text-align: center; padding: 5px 4px; border-radius: 8px; font-size: 10px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--muted);
+    }
+    .trigger-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .trig-tag {
+      background: #ffffff; border: 1px solid var(--red-border); color: var(--red);
+      border-radius: 7px; padding: 2px 7px; font-size: 9.5px; font-weight: 800;
+    }
+
+    /* Mode Switch & Controls */
+    .seg-wrap { background: var(--subtle); padding: 4px; border-radius: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .seg-btn {
+      border: none; background: transparent; padding: 8px; border-radius: 8px; font-size: 12px;
+      font-weight: 600; color: var(--text-2); cursor: pointer;
+    }
+    .seg-btn.active { background: #ffffff; color: var(--blue); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-weight: 700; }
+    .cta-btn {
+      width: 100%; height: 45px; border: none; border-radius: 12px; color: white; font-size: 13.5px;
+      font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .cta-live { background: var(--green); }
+    .cta-stop { background: var(--red); }
+    .cta-demo { background: var(--blue); }
+
+    .scenario-item {
+      padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--subtle);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer;
+    }
+    .scenario-item.selected { background: var(--blue-soft); border-color: var(--blue); }
+    .sc-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .sc-desc { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .sc-tag { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+
+    /* Transcript */
+    .tx-bubble {
+      background: var(--subtle); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 10px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .tx-bubble.flagged { background: var(--red-bg); border-color: var(--red-border); }
+    .tx-meta { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); font-family: monospace; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* Guardian Dialog Modal inside Phone Screen */
+    .modal-backdrop {
+      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.48); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; background: #ffffff; border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+    }
+    .input {
+      width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid #cbd5e1;
+      font-size: 12.5px; color: var(--text); outline: none;
+    }
+    .input:focus { border-color: var(--blue); }
+
+    /* Right-side UX Studio Controls */
+    .studio-panel {
+      width: 390px; background: #ffffff; border: 1px solid #d5dde7; border-radius: 20px;
+      padding: 20px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .studio-h { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
+    .studio-sub { margin: 0; font-size: 12px; color: var(--text-2); line-height: 1.45; }
+    .studio-sec { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .studio-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .s-btn {
+      padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: #f8fafc;
+      font-size: 11.5px; font-weight: 600; color: var(--text); cursor: pointer; text-align: left;
+    }
+    .s-btn:hover { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+    .s-btn.danger:hover { background: var(--red-bg); border-color: var(--red-border); color: var(--red); }
+  </style>
+</head>
+<body>
+
+<!-- Interactive Android Phone Preview -->
+<div class="phone-frame">
+  <div class="phone-screen">
+    <div class="status-bar">
+      <span>6:55 PM • 0 NET</span>
+      <span>VoLTE 4G • 88%</span>
+    </div>
+
+    <!-- Simulated Floating Scam Overlay -->
+    <div id="overlayBanner" class="overlay-banner">
+      <div class="overlay-top">
+        <span>⚠ SCAMSHIELD OVER-CALL ALERT</span>
+        <span id="overlaySla">1,140 ms SLA</span>
+      </div>
+      <div id="overlayReason" class="overlay-reason"></div>
+      <div class="overlay-actions">
+        <button class="overlay-btn" onclick="dismissOverlay()">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Skippable Guardian Modal -->
+    <div id="guardianModal" class="modal-backdrop">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:15.5px; font-weight:800;">🛡 Guardian Mode</div>
+            <div style="font-size:11px; color:var(--muted);">Optional offline family SMS safety net</div>
+          </div>
+          <button onclick="closeGuardian(true)" style="border:none; background:none; color:var(--text-2); font-weight:700; font-size:12px; cursor:pointer;">Skip for Now</button>
+        </div>
+        <div style="font-size:11.5px; font-weight:600; color:var(--text-2);">Who uses this phone?</div>
+        <div class="chip-strip">
+          <div class="chip selected" data-prof="Elderly Parent" onclick="pickProfile(this)">Elderly Parent</div>
+          <div class="chip" data-prof="Child" onclick="pickProfile(this)">Child</div>
+          <div class="chip" data-prof="Myself" onclick="pickProfile(this)">Myself</div>
+        </div>
+        <input id="gName" class="input" placeholder="Phone owner name (optional, e.g. Papa)" />
+        <input id="gPhone" class="input" placeholder="Guardian Mobile (+91 9876543210)" value="9876543210" />
+        <label style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:600;">
+          <span>Offline SMS Alert on High-Risk</span>
+          <input id="gEnabled" type="checkbox" checked />
+        </label>
+        <div id="gTestMsg" style="font-size:11px; color:var(--green); display:none;"></div>
+        <div style="display:flex; gap:8px;">
+          <button onclick="sendTestGuardian()" class="s-btn" style="flex:1; text-align:center;">Test SMS</button>
+          <button onclick="saveGuardian()" style="flex:1; border:none; border-radius:9px; background:var(--green); color:white; font-weight:700; font-size:12px; cursor:pointer;">Save</button>
+        </div>
+        <div style="font-size:10px; color:var(--muted);">🔒 Opens offline Messages pre-filled (0 INTERNET &amp; 0 SEND_SMS perms).</div>
+      </div>
+    </div>
+
+    <!-- Main Scrollable Screen -->
+    <div class="scroll-body">
+      <!-- Top Bar -->
+      <div class="header-row">
+        <div class="brand-left">
+          <div class="brand-icon">🛡</div>
+          <div style="min-width:0;">
+            <div class="brand-title">Live Scam-Call Shield</div>
+            <div class="brand-sub">On-Device Hinglish Call Guard</div>
+          </div>
+        </div>
+        <div class="header-pills">
+          <div id="guardianPill" class="pill" onclick="openGuardian()">🛡 Guardian</div>
+          <div class="pill green">🔒 0 NET</div>
+        </div>
+      </div>
+
+      <!-- Optional Missing Permissions Card -->
+      <div id="permCard" class="card caution" style="display:none;">
+        <div style="font-size:12px; font-weight:700; color:var(--amber);">Permissions Needed for Live Protection</div>
+        <div style="display:flex; gap:6px;">
+          <button class="s-btn" style="flex:1; text-align:center;" onclick="grantPerms()">Grant Mic</button>
+          <button class="s-btn" style="flex:1; text-align:center;" onclick="grantPerms()">Allow Overlay</button>
+          <button class="s-btn" style="flex:1; text-align:center;" onclick="grantPerms()">Allow Alerts</button>
+        </div>
+      </div>
+
+      <!-- Hero Status Card -->
+      <div id="heroCard" class="card">
+        <div class="hero-top">
+          <div id="heroTitle" class="hero-title" style="color:var(--green);">✓ SHIELD READY</div>
+          <div id="heroBadge" class="risk-badge" style="background:var(--green-bg); color:var(--green);">0% risk</div>
+        </div>
+
+        <div class="wave-box">
+          <div class="wave-head">
+            <span id="waveLabel">Voice Monitor Idle</span>
+            <span id="pitchLabel" style="font-weight:800; color:var(--green);"></span>
+          </div>
+          <div id="waveBars" class="wave-bars"></div>
+        </div>
+
+        <div id="deadMicBox" class="dead-mic-box" style="display:none;">
+          <div id="deadMicMsg" class="dead-mic-msg">Phone OS blocks third-party mic during SIM calls (VOICE_COMM). Works on VoIP calls or Demo Calls.</div>
+          <div class="chip-strip">
+            <div class="chip amber-sel" onclick="setMic('CAMCORDER')">CAMCORDER</div>
+            <div class="chip" onclick="setMic('MIC')">MIC</div>
+            <div class="chip" onclick="setMic('VOICE_RECOGNITION')">VOICE_RECOG</div>
+            <div class="chip" onclick="setMic('UNPROCESSED')">UNPROCESSED</div>
+          </div>
+        </div>
+
+        <div id="heroReason" class="reason-txt">Ready — tap Live Call Shield during calls or test Demo mode.</div>
+        <div id="guardianBanner" style="font-size:11px; color:var(--blue); font-weight:600; display:none;"></div>
+
+        <div class="stage-row">
+          <div id="st1" class="stage-pill">Authority</div>
+          <div id="st2" class="stage-pill">Panic / Threat</div>
+          <div id="st3" class="stage-pill">OTP / App</div>
+        </div>
+        <div id="triggersRow" class="trigger-row" style="display:none;"></div>
+      </div>
+
+      <!-- Controls Card -->
+      <div class="card">
+        <div class="seg-wrap">
+          <button id="tabLive" class="seg-btn active" onclick="switchTab('live')">Live Call Shield</button>
+          <button id="tabDemo" class="seg-btn" onclick="switchTab('demo')">Demo Calls (Test)</button>
+        </div>
+
+        <div id="liveControls" style="display:flex; flex-direction:column; gap:9px;">
+          <div id="inCallHint" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px; font-size:11px; color:#1e40af;">
+            Active call detected — keep Speakerphone ON. App auto-probes available mic paths cleanly.
+          </div>
+          <div id="idleLiveHint" style="font-size:12px; color:var(--text-2);">
+            Put your call on Speakerphone and tap below. All audio stays strictly on your phone.
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:11px; color:var(--text-2); font-weight:600;">Speech Model:</span>
+            <div style="display:flex; gap:5px;">
+              <div class="chip selected" onclick="pickLang(this,'en')">Hinglish (EN)</div>
+              <div class="chip" onclick="pickLang(this,'hi')">Hindi</div>
+              <div class="chip" onclick="pickLang(this,'')">Auto</div>
+            </div>
+          </div>
+          <button id="liveCta" class="cta-btn cta-live" onclick="toggleLive()">📞 Activate Live Call Shield</button>
+          <div class="chip-strip">
+            <span style="font-size:10px; color:var(--muted); align-self:center;">Mic:</span>
+            <div class="chip selected" data-mic="AUTO" onclick="setMic('AUTO')">Auto (Best Call Source)</div>
+            <div class="chip" data-mic="CAMCORDER" onclick="setMic('CAMCORDER')">CAMCORDER</div>
+            <div class="chip" data-mic="MIC" onclick="setMic('MIC')">MIC</div>
+            <div class="chip" data-mic="VOICE_RECOGNITION" onclick="setMic('VOICE_RECOGNITION')">VOICE_RECOGNITION</div>
+          </div>
+        </div>
+
+        <div id="demoControls" style="display:none; flex-direction:column; gap:8px;">
+          <div style="font-size:12px; color:var(--text-2);">Select an offline call WAV to play &amp; test Hinglish detection:</div>
+          <div id="scenarioList" style="display:flex; flex-direction:column; gap:6px;"></div>
+          <button id="demoCta" class="cta-btn cta-demo" onclick="playSelectedDemo()">▶ Play &amp; Test Selected Call</button>
+        </div>
+      </div>
+
+      <!-- Live Hinglish Transcript Card -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; font-weight:700;">Live Hinglish Transcript</span>
+          <span onclick="wipeAll()" style="font-size:11px; color:var(--muted); cursor:pointer;">🗑 Wipe</span>
+        </div>
+        <div id="transcriptList" style="display:flex; flex-direction:column; gap:7px;">
+          <div style="font-size:12px; color:var(--muted);">Ephemeral RAM only — nothing is saved or uploaded. Start Live Shield or a Demo call to view live speech.</div>
+        </div>
+      </div>
+
+      <!-- Expandable Diagnostics Card -->
+      <div class="card">
+        <div onclick="toggleDiag()" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+          <div>
+            <div style="font-size:13px; font-weight:700;">Pipeline Diagnostics &amp; Latency Proof</div>
+            <div id="diagSummary" style="font-size:11px; color:var(--muted);">6/6 local models • AUTO • Tap to expand</div>
+          </div>
+          <span id="diagChevron" style="color:var(--muted);">▾</span>
+        </div>
+        <div id="diagBody" style="display:none; flex-direction:column; gap:6px; font-size:11px; color:var(--text-2); border-top:1px solid var(--border); padding-top:8px;">
+          <div id="diagAudio">Audio: Idle</div>
+          <div id="diagAsr">ASR: whisper-tiny-int8 (en) • Soft-AGC Ready</div>
+          <div>AI Classifier: Distilled 6L Transformer INT8 (12.90 MB) • 97.53% Test Acc</div>
+          <div id="slaLog"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UX Test Studio Inspector Panel -->
+<div class="studio-panel">
+  <div>
+    <h2 class="studio-h">Kaya PS1 — UI/UX Test Studio</h2>
+    <p class="studio-sub">
+      Test the exact <strong>v2.3.0 Light Theme</strong>, Guardian Setup flow, Dead-Mic diagnostics, real spoken <code>.wav</code> demo tracks, or your Mac's live microphone right in this browser.
+    </p>
+  </div>
+
+  <div class="studio-sec">
+    <div class="studio-label">1. Real Mac Microphone (Live Pitch Wave)</div>
+    <button class="s-btn" onclick="startRealBrowserMic()">🎙 Use Mac Microphone for Live Pitch Bars</button>
+  </div>
+
+  <div class="studio-sec">
+    <div class="studio-label">2. Quick UX State Simulators</div>
+    <div class="studio-grid">
+      <button class="s-btn" onclick="simPermissionsBanner()">⚠ Missing Perms Bar</button>
+      <button class="s-btn" onclick="openGuardian()">🛡 Guardian Wizard</button>
+      <button class="s-btn" onclick="simDeadMic()">🔇 Dead-Mic OEM Lock</button>
+      <button class="s-btn" onclick="simGreeting()">👋 Test "Hello" (Safe)</button>
+      <button class="s-btn danger" onclick="simQuickScam('otp')">🚨 Bank OTP Scam</button>
+      <button class="s-btn danger" onclick="simQuickScam('arrest')">🚨 Digital Arrest</button>
+      <button class="s-btn danger" onclick="simQuickScam('anydesk')">🚨 AnyDesk Trap</button>
+      <button class="s-btn" onclick="simNormalBank()">✅ Normal Bank EMI</button>
+    </div>
+  </div>
+
+  <div class="studio-sec">
+    <div class="studio-label">3. Reset &amp; Audio Status</div>
+    <button class="s-btn" onclick="wipeAll()">🗑 Wipe &amp; Reset Session</button>
+    <div id="studioLog" style="font-size:11.5px; color:var(--text-2); background:#f8fafc; border:1px solid var(--border); padding:9px; border-radius:9px;">
+      Ready. Switch to <strong>Demo Calls (Test)</strong> inside the phone or use quick simulator buttons above.
+    </div>
+  </div>
+</div>
+
+<script>
+let scenarios = [];
+let selectedScenarioId = "scam_bank_otp";
+let isLive = false;
+let audioCtx = null;
+let analyser = null;
+let micStream = null;
+let demoAudioEl = null;
+let demoTimers = [];
+let rafId = null;
+let currentProfile = "Elderly Parent";
+let currentRisk = "SAFE";
+let currentDeadMic = false;
+
+const waveBarsEl = document.getElementById("waveBars");
+for (let i = 0; i < 12; i++) {
+  const b = document.createElement("div");
+  b.className = "wbar";
+  b.style.height = "5px";
+  waveBarsEl.appendChild(b);
+}
+const barEls = Array.from(waveBarsEl.children);
+
+fetch("/demo_audio/demo_scenarios.json")
+  .then(r => r.json())
+  .then(data => {
+    scenarios = data;
+    renderScenarios();
+  })
+  .catch(() => {});
+
+function renderScenarios() {
+  const wrap = document.getElementById("scenarioList");
+  wrap.innerHTML = "";
+  scenarios.forEach(sc => {
+    const div = document.createElement("div");
+    div.className = "scenario-item" + (sc.id === selectedScenarioId ? " selected" : "");
+    div.onclick = () => { selectedScenarioId = sc.id; renderScenarios(); };
+    const isScam = sc.expectAlert;
+    div.innerHTML = `
+      <div style="min-width:0;">
+        <div class="sc-title">${sc.title}</div>
+        <div class="sc-desc">${sc.description}</div>
+      </div>
+      <span class="sc-tag" style="background:${isScam ? 'var(--red-bg)' : 'var(--green-bg)'}; color:${isScam ? 'var(--red)' : 'var(--green)'};">
+        ${isScam ? 'SCAM' : 'NORMAL'}
+      </span>
+    `;
+    wrap.appendChild(div);
+  });
+}
+
+function switchTab(tab) {
+  document.getElementById("tabLive").classList.toggle("active", tab === "live");
+  document.getElementById("tabDemo").classList.toggle("active", tab === "demo");
+  document.getElementById("liveControls").style.display = tab === "live" ? "flex" : "none";
+  document.getElementById("demoControls").style.display = tab === "demo" ? "flex" : "none";
+}
+
+function setHeroState(level, pct, reason, stageIdx, triggers, badgeOverride) {
+  currentRisk = level;
+  const card = document.getElementById("heroCard");
+  const title = document.getElementById("heroTitle");
+  const badge = document.getElementById("heroBadge");
+  card.className = "card";
+
+  let color = "var(--green)", bg = "var(--green-bg)";
+  if (level === "HIGH_RISK") {
+    card.classList.add("danger"); color = "var(--red)"; bg = "var(--red-bg)";
+    title.textContent = "⚠ SCAM RISK DETECTED";
+  } else if (level === "CAUTION") {
+    card.classList.add("caution"); color = "var(--amber)"; bg = "var(--amber-bg)";
+    title.textContent = "⚠ CAUTION — SUSPICIOUS";
+  } else if (currentDeadMic) {
+    card.classList.add("caution"); color = "var(--amber)"; bg = "var(--amber-bg)";
+    title.textContent = "⚠ NO CALL AUDIO DETECTED";
+  } else {
+    if (isLive) card.classList.add("safe");
+    title.textContent = isLive ? "✓ SHIELD ACTIVE — SAFE" : "✓ SHIELD READY";
+  }
+  title.style.color = color;
+  badge.style.color = color;
+  badge.style.background = bg;
+  badge.textContent = badgeOverride || `${pct}% risk`;
+  document.getElementById("heroReason").textContent = reason;
+
+  ["st1","st2","st3"].forEach((id, idx) => {
+    const el = document.getElementById(id);
+    const active = idx < stageIdx;
+    el.style.background = active ? bg : "var(--subtle)";
+    el.style.borderColor = active ? color : "var(--border)";
+    el.style.color = active ? color : "var(--muted)";
+    el.style.fontWeight = active ? "700" : "500";
+  });
+
+  const tr = document.getElementById("triggersRow");
+  if (triggers && triggers.length) {
+    tr.style.display = "flex";
+    tr.innerHTML = triggers.map(t => `<span class="trig-tag">${t.toUpperCase()}</span>`).join("");
+  } else {
+    tr.style.display = "none";
+  }
+}
+
+function addTranscript(text, ms, triggers) {
+  const list = document.getElementById("transcriptList");
+  if (list.children.length === 1 && list.children[0].style.color) list.innerHTML = "";
+  const flagged = triggers && triggers.length > 0;
+  const item = document.createElement("div");
+  item.className = "tx-bubble" + (flagged ? " flagged" : "");
+  item.innerHTML = `
+    <div class="tx-meta"><span class="dot" style="background:${flagged ? 'var(--red)' : 'var(--green)'}"></span>${ms}ms</div>
+    <div style="font-size:13px; color:var(--text);">${text}</div>
+    ${flagged ? `<div class="trigger-row">${triggers.map(t => `<span class="trig-tag">${t.toUpperCase()}</span>`).join("")}</div>` : ""}
+  `;
+  list.appendChild(item);
+  list.scrollTop = list.scrollHeight;
+}
+
+function showOverlay(reason, ms) {
+  document.getElementById("overlayReason").textContent = reason;
+  document.getElementById("overlaySla").textContent = `${ms} ms SLA`;
+  document.getElementById("overlayBanner").classList.add("visible");
+  if (document.getElementById("gEnabled").checked && document.getElementById("gPhone").value.trim()) {
+    const b = document.getElementById("guardianBanner");
+    b.style.display = "block";
+    b.textContent = `Offline SMS composed for +91${document.getElementById("gPhone").value.replace(/\D/g,'').slice(-10)} (zero data sent)`;
+  }
+}
+function dismissOverlay() { document.getElementById("overlayBanner").classList.remove("visible"); }
+
+function animateBars(active, low, mid, high, dead) {
+  document.getElementById("waveLabel").textContent = dead
+    ? "No Call Audio Reaching Mic"
+    : !active ? "Voice Monitor Idle"
+    : currentRisk === "HIGH_RISK" ? "High-Urgency Voice Detected"
+    : (low + mid + high > 0.25) ? "Voice Active • Low / Mid / High Pitch" : "Listening for Speech...";
+
+  const pitchEl = document.getElementById("pitchLabel");
+  if (!active || dead) { pitchEl.textContent = ""; }
+  else if (low + mid + high < 0.2) { pitchEl.textContent = "QUIET"; pitchEl.style.color = "var(--green)"; }
+  else if (high > mid && high > low) { pitchEl.textContent = "HIGH PITCH"; pitchEl.style.color = "var(--blue)"; }
+  else if (mid >= low) { pitchEl.textContent = "MID VOICE"; pitchEl.style.color = "var(--blue)"; }
+  else { pitchEl.textContent = "LOW VOICE"; pitchEl.style.color = "var(--green)"; }
+
+  const c = dead ? "#d97706" : !active ? "#cbd5e1" : currentRisk === "HIGH_RISK" ? "#dc2626" : (low+mid+high > 0.2 ? "#2563eb" : "#059669");
+  const vals = (!active || dead) ? Array(12).fill(0.1) : [
+    low*0.8, low*0.95, (low+mid)*0.5, mid*0.85, mid, (mid+high)*0.55,
+    high*0.95, (high+mid)*0.5, mid*0.9, (low+high)*0.5, low*0.8, (low+mid)*0.4
+  ];
+  barEls.forEach((b, i) => {
+    const v = Math.max(0.12, Math.min(1, vals[i]));
+    b.style.height = `${4 + v * 22}px`;
+    b.style.background = c;
+  });
+}
+
+function toggleLive() {
+  if (isLive) { wipeAll(); return; }
+  isLive = true; currentDeadMic = false;
+  document.getElementById("deadMicBox").style.display = "none";
+  document.getElementById("liveCta").className = "cta-btn cta-stop";
+  document.getElementById("liveCta").textContent = "■ Stop & Wipe Live Shield";
+  document.getElementById("diagAudio").textContent = "Audio: Probing CAMCORDER → MIC (AEC=OFF)";
+  setHeroState("SAFE", 0, "Listening on speakerphone — zero audio leaves device.", 0, []);
+  startSimWaveLoop();
+}
+
+function startSimWaveLoop() {
+  cancelAnimationFrame(rafId);
+  function tick() {
+    if (!isLive || currentDeadMic) return;
+    if (!analyser) {
+      const t = Date.now() / 320;
+      animateBars(true, 0.25 + 0.15*Math.sin(t), 0.3 + 0.2*Math.cos(t*1.3), 0.2 + 0.15*Math.sin(t*1.7), false);
+    } else {
+      const arr = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(arr);
+      const low = arr.slice(1, 8).reduce((a,b)=>a+b,0)/(7*255);
+      const mid = arr.slice(8, 28).reduce((a,b)=>a+b,0)/(20*255);
+      const high = arr.slice(28, 80).reduce((a,b)=>a+b,0)/(52*255);
+      animateBars(true, Math.min(1, low*2.2), Math.min(1, mid*2.5), Math.min(1, high*3.0), false);
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+async function startRealBrowserMic() {
+  try {
+    switchTab("live");
+    if (!isLive) toggleLive();
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioCtx = new AudioContext();
+    const src = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    document.getElementById("studioLog").textContent = "Mac Microphone active — speak to see live Low / Mid / High pitch bars!";
+  } catch (e) {
+    document.getElementById("studioLog").textContent = "Mic permission unavailable in preview: " + e.message;
+  }
+}
+
+function playSelectedDemo() {
+  wipeAll();
+  switchTab("demo");
+  const sc = scenarios.find(s => s.id === selectedScenarioId);
+  if (!sc) return;
+  isLive = true;
+  document.getElementById("diagAudio").textContent = `Audio: Playing ${sc.assetWavPath}`;
+  setHeroState("SAFE", 0, `Running demo: ${sc.title}`, 0, []);
+
+  demoAudioEl = new Audio("/" + sc.assetWavPath);
+  try {
+    audioCtx = new AudioContext();
+    const src = audioCtx.createMediaElementSource(demoAudioEl);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    analyser.connect(audioCtx.destination);
+  } catch (_) {}
+  demoAudioEl.play().catch(() => {});
+  startSimWaveLoop();
+
+  sc.scriptedUtterances.forEach((u, idx) => {
+    const tid = setTimeout(() => {
+      const lower = u.text.toLowerCase();
+      let trigs = [];
+      if (lower.includes("sbi") || lower.includes("fedex") || lower.includes("cbi") || lower.includes("trai") || lower.includes("customer care")) trigs.push("authority");
+      if (lower.includes("block") || lower.includes("drugs") || lower.includes("arrest") || lower.includes("warrant")) trigs.push("threat/panic");
+      if (lower.includes("otp") || lower.includes("pin") || lower.includes("anydesk") || lower.includes("upi")) trigs.push("exploit hook");
+      addTranscript(u.text, u.endMs, trigs);
+
+      if (sc.expectAlert && idx === sc.scriptedUtterances.length - 1) {
+        setHeroState("HIGH_RISK", 94, sc.description, 3, trigs, "890ms SLA");
+        showOverlay(sc.description, 890);
+        document.getElementById("slaLog").textContent = `${sc.id}: 890 ms • PASS (<3000ms SLA)`;
+      } else if (sc.expectAlert && idx > 0) {
+        setHeroState("CAUTION", 58, "Escalation cues building — monitoring closely.", 2, trigs);
+      } else {
+        setHeroState("SAFE", 4, "No scam markers detected — conversation looks normal.", 0, []);
+      }
+    }, u.startMs + 500);
+    demoTimers.push(tid);
+  });
+}
+
+function wipeAll() {
+  demoTimers.forEach(clearTimeout); demoTimers = [];
+  if (demoAudioEl) { demoAudioEl.pause(); demoAudioEl = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (audioCtx) { audioCtx.close().catch(()=>{}); audioCtx = null; analyser = null; }
+  cancelAnimationFrame(rafId);
+  isLive = false; currentDeadMic = false;
+  dismissOverlay();
+  document.getElementById("deadMicBox").style.display = "none";
+  document.getElementById("guardianBanner").style.display = "none";
+  document.getElementById("liveCta").className = "cta-btn cta-live";
+  document.getElementById("liveCta").textContent = "📞 Activate Live Call Shield";
+  document.getElementById("transcriptList").innerHTML = `<div style="font-size:12px; color:var(--muted);">Ephemeral RAM only — nothing is saved or uploaded. Start Live Shield or a Demo call to view live speech.</div>`;
+  setHeroState("SAFE", 0, "Session memory wiped — ready for next call.", 0, []);
+  animateBars(false, 0, 0, 0, false);
+}
+
+/* Studio UX Quick Triggers */
+function simPermissionsBanner() {
+  const p = document.getElementById("permCard");
+  p.style.display = p.style.display === "none" ? "flex" : "none";
+}
+function grantPerms() { document.getElementById("permCard").style.display = "none"; }
+function openGuardian() { document.getElementById("guardianModal").classList.add("open"); }
+function closeGuardian(skip) { document.getElementById("guardianModal").classList.remove("open"); }
+function pickProfile(el) {
+  el.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("selected"));
+  el.classList.add("selected");
+  currentProfile = el.dataset.prof;
+}
+function sendTestGuardian() {
+  const m = document.getElementById("gTestMsg");
+  m.style.display = "block";
+  m.textContent = `Preview Ready: "SCAMSHIELD TEST: Offline Guardian alert is active for ${document.getElementById("gName").value || currentProfile}."`;
+}
+function saveGuardian() {
+  closeGuardian(false);
+  const pill = document.getElementById("guardianPill");
+  if (document.getElementById("gEnabled").checked) {
+    pill.textContent = "🛡 Guardian ON";
+    pill.classList.add("green");
+  } else {
+    pill.textContent = "🛡 Guardian";
+    pill.classList.remove("green");
+  }
+}
+function setMic(src) {
+  document.querySelectorAll("[data-mic]").forEach(c => c.classList.toggle("selected", c.dataset.mic === src));
+  document.getElementById("diagAudio").textContent = `Audio: Switched mic source → ${src}`;
+  currentDeadMic = false;
+  document.getElementById("deadMicBox").style.display = "none";
+  if (isLive) setHeroState("SAFE", 0, `Capturing via ${src} — zero audio leaves device.`, 0, []);
+}
+function pickLang(el, code) {
+  el.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("selected"));
+  el.classList.add("selected");
+  document.getElementById("diagAsr").textContent = `ASR: whisper-tiny-int8 (${code || 'auto'})`;
+}
+function toggleDiag() {
+  const b = document.getElementById("diagBody");
+  const open = b.style.display === "flex";
+  b.style.display = open ? "none" : "flex";
+  document.getElementById("diagChevron").textContent = open ? "▾" : "▴";
+}
+function simDeadMic() {
+  switchTab("live");
+  if (!isLive) toggleLive();
+  currentDeadMic = true;
+  document.getElementById("deadMicBox").style.display = "flex";
+  animateBars(true, 0, 0, 0, true);
+  setHeroState("SAFE", 0, "Audio probing finished — switch source chip or test Demo Calls.", 0, []);
+}
+function simGreeting() {
+  switchTab("live"); if (!isLive) toggleLive();
+  currentDeadMic = false; document.getElementById("deadMicBox").style.display = "none";
+  addTranscript("Hello? Haan ji kaun bol raha hai?", 640, []);
+  setHeroState("SAFE", 1, "No scam markers detected — conversation looks normal.", 0, []);
+}
+function simQuickScam(kind) {
+  switchTab("live"); if (!isLive) toggleLive();
+  currentDeadMic = false; document.getElementById("deadMicBox").style.display = "none";
+  if (kind === "otp") {
+    addTranscript("SBI KYC desk se bol raha hoon, account 2 ghante mein block hoga, abhi OTP bataiye.", 1820, ["sbi", "account block", "otp"]);
+    setHeroState("HIGH_RISK", 97, "Impersonates Bank (SBI) & demands OTP under account-block threat.", 3, ["sbi", "account block", "otp"], "940ms SLA");
+    showOverlay("Impersonates Bank (SBI) & demands OTP under account-block threat.", 940);
+  } else if (kind === "arrest") {
+    addTranscript("TRAI aur CBI officer bol raha hoon, arrest warrant hai, abhi digital arrest mein hain.", 1650, ["cbi", "arrest warrant", "digital arrest"]);
+    setHeroState("HIGH_RISK", 99, "Impersonates CBI / Police using digital-arrest coercion.", 3, ["cbi", "digital arrest"], "810ms SLA");
+    showOverlay("Impersonates CBI / Police using digital-arrest coercion.", 810);
+  } else {
+    addTranscript("Customer care se call hai, Play Store se AnyDesk install karke code share kijiye.", 1910, ["customer care", "anydesk", "code share"]);
+    setHeroState("HIGH_RISK", 96, "Impersonates Customer Support & demands AnyDesk screen-share request.", 3, ["anydesk", "code share"], "880ms SLA");
+    showOverlay("Impersonates Customer Support & demands AnyDesk screen-share request.", 880);
+  }
+}
+function simNormalBank() {
+  switchTab("live"); if (!isLive) toggleLive();
+  currentDeadMic = false; document.getElementById("deadMicBox").style.display = "none";
+  addTranscript("HDFC home loan EMI reminder hai, auto debit ho jayega. Bank kabhi OTP nahi maangta.", 2100, []);
+  setHeroState("SAFE", 0, "Routine reminder or anti-fraud advisory detected — no scam pressure.", 0, []);
+}
+</script>
+</body>
+</html>

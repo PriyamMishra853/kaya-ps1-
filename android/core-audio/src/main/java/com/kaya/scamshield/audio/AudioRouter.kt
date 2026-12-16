@@ -62,6 +62,20 @@ class AudioRouter(context: Context) {
         }
     }
 
+    fun registerRecordingCallback(callback: AudioManager.AudioRecordingCallback) {
+        try {
+            audioManager.registerAudioRecordingCallback(callback, null)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun unregisterRecordingCallback(callback: AudioManager.AudioRecordingCallback) {
+        try {
+            audioManager.unregisterAudioRecordingCallback(callback)
+        } catch (_: Exception) {
+        }
+    }
+
     fun restoreRouting() {
         if (!routingActive) return
         try {

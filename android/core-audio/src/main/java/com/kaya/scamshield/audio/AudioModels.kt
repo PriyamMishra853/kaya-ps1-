@@ -65,5 +65,6 @@ data class AudioSourceHealth(
     val detail: String,
     val audioSourceName: String = "DEFAULT",
     val deadMicDetected: Boolean = false,
-    val peakAmplitude: Float = 0f
+    val peakAmplitude: Float = 0f,
+    val isClientSilenced: Boolean = false
 )

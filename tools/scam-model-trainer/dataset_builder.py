@@ -191,8 +191,8 @@ def load_dataset3() -> List[Dict]:
             norm_turn = normalize_hinglish(raw_turn)
             cum_stages = [max(cum_stages[i], stg[i]) for i in range(3)]
             # 1) Single-turn view (critical for immediate utterance classification)
-            turn_is_scam = is_scam if (is_scam == 1 and sum(stg) > 0) else 0
-            # Keep soft opener if scam call turn 0 is purely S0/mild S1 only when S1=1
+            # Pure Stage-1 intros ([1, 0, 0]) must stay SAFE until coercion (S2) or exploit (S3) appears
+            turn_is_scam = 1 if (is_scam == 1 and (stg[1] == 1 or stg[2] == 1)) else 0
             rows.append({
                 "id": f"ds3_{sid}_t{t_idx}_single",
                 "source": "dataset3_spoken",
@@ -217,6 +217,7 @@ def load_dataset3() -> List[Dict]:
             # 2) Rolling 3-turn context window view
             if history:
                 ctx = " | ".join(history[-2:])
+                win_is_scam = 1 if (is_scam == 1 and (cum_stages[1] == 1 or cum_stages[2] == 1)) else 0
                 rows.append({
                     "id": f"ds3_{sid}_t{t_idx}_win",
                     "source": "dataset3_spoken",
@@ -224,16 +225,16 @@ def load_dataset3() -> List[Dict]:
                     "raw_text": f"{raw_turn} || CTX: {ctx}",
                     "canonical_text": norm_turn,
                     "context_window_text": ctx,
-                    "is_scam": is_scam,
+                    "is_scam": win_is_scam,
                     "stage_labels": cum_stages if is_scam else [0, 0, 0],
                     "primary_stage": primary_stage_name(cum_stages if is_scam else [0, 0, 0]),
-                    "archetype_id": ARCHETYPE_TO_ID[arch] if is_scam else -1,
-                    "archetype_name": arch,
+                    "archetype_id": ARCHETYPE_TO_ID[arch] if win_is_scam else -1,
+                    "archetype_name": arch if win_is_scam else "Legitimate",
                     "category": f"SpokenWin_{arch}",
                     "is_synthetic": False,
                     "has_url": False,
                     "template_group_id": f"sess_{sid}",
-                    "is_hard_negative": is_hn,
+                    "is_hard_negative": is_hn or (is_scam == 1 and win_is_scam == 0),
                     "split_hint": hint,
                     "sample_weight": 3.0 if is_hn else 2.6,
                 })
@@ -366,6 +367,14 @@ def augment_training_split(train_rows: List[Dict], seed: int = 42) -> List[Dict]
         ("Tax_Verified_Hinglish", "income tax return successfully verify ho gaya hai koi penalty ya extra fee jama nahi karni hai"),
         ("Friend_UPI_Hinglish", "arre bhai dinner aur chai ke paise maine phonepe upi se tere account mein bhej diye hain check kar lena"),
         ("Friend_Bank_Hinglish", "kal subah bank branch jaakar naya atm card lena hai kyunki purana card block ho gaya tha"),
+        ("Friend_Cash_UPI_Hinglish", "bhai kal jo 4500 cash diya tha usme se 1500 shaam ko upi kar dena"),
+        ("Friend_Police_Helmet", "aaj chowk par traffic police checking chal rahi hai helmet pehen kar aana"),
+        ("Casual_Salary_Credit", "meri salary 45000 bank mein credit ho gayi hai aaj"),
+        ("Casual_Rent_Paid", "makaan malik ko rent 15000 upi se bhej diya hai"),
+        ("Casual_Cash_ATM", "atm se 8000 cash nikalne hain shaam ko chalenge"),
+        ("Bank_Intro_Neutral", "hello good afternoon sir main bank credit card department se bol raha hoon"),
+        ("Courier_Intro_Neutral", "namaste courier service mumbai se bol rahe hain aapke naam ek parcel book hua hai"),
+        ("Telecom_Intro_Neutral", "sir main telecom verification desk se bol raha hoon"),
     ]
     for rep in range(8):
         for j, (tag, txt) in enumerate(hinglish_legit_seeds):
@@ -429,6 +438,51 @@ def augment_training_split(train_rows: List[Dict], seed: int = 42) -> List[Dict]
                 "sample_weight": 3.5,
             })
             g_idx += 1
+
+    # Inject 1,050+ casual money / cash / EMI / ATM / UPI hard-negatives so numbers & "cash" never bias ONNX
+    money_phrases = [
+        "5000 cash", "2000 cash", "10000 cash", "500 cash", "1500 cash chahiye",
+        "mujhe 5000 cash chahiye", "kal 10000 cash de dunga", "shop par 5000 cash rakh lena",
+        "bhai 2000 bhej de", "bhai 5000 upi kar de dinner ka", "split 1200 gpay kar diya",
+        "atm se paise nikalne hain", "atm se 5000 cash nikal raha hoon", "paanch hazar cash nikalna hai",
+        "aapka emi due hai", "home loan emi 15000 due hai", "car loan installment auto debit hogi",
+        "salary 50000 credit ho gayi", "mummy rent 12000 bhej diya", "bijli bill 1850 bhar diya",
+        "petrol ke liye 500 cash de do", "canteen ka 300 rupaye pay kar diya", "udhaar ke 2500 kal le lena",
+        "office cab ka 450 cash diya", "grocery bill 2200 aaya hai", "wifi recharge 999 karwa liya",
+        "dost ko 3000 phonepe kar diya", "flight ticket 6500 ki book kar di", "hotel booking 4000 advance diya",
+        "aaj kharch 1500 rupaye hua", "pocket money 2000 account mein daal di", "maintenance 2500 pay kar diya",
+        "school fees 8000 jama kar di", "doctor fees 700 cash di", "kal 5000 bank se nikalenge",
+    ]
+    money_contexts = [
+        "", "hello bhai", "haan bol", "theek hai", "hello bhai | kahan hai",
+        "sham ko milte hain", "atm ke paas hoon", "ghar ja raha hoon | market se",
+    ]
+    m_idx = 0
+    for _ in range(30):
+        for m_txt in money_phrases:
+            norm_m = normalize_hinglish(m_txt)
+            ctx_m = rng.choice(money_contexts)
+            augmented.append({
+                "id": f"train_money_hn_{m_idx:04d}",
+                "source": "dataset3_spoken",
+                "modality": "call_single_turn" if not ctx_m else "call_window_3turn",
+                "raw_text": m_txt,
+                "canonical_text": norm_m,
+                "context_window_text": ctx_m,
+                "is_scam": 0,
+                "stage_labels": [0, 0, 0],
+                "primary_stage": "S0_NEUTRAL",
+                "archetype_id": -1,
+                "archetype_name": "Legitimate",
+                "category": "Spoken_Money_HN",
+                "is_synthetic": False,
+                "has_url": False,
+                "template_group_id": f"train_money_{m_idx % 36}",
+                "is_hard_negative": True,
+                "split_hint": "train_only",
+                "sample_weight": 3.8,
+            })
+            m_idx += 1
 
     hinglish_bank_otp_seeds = [
         ("Bank_KYC_OTP", 0, [1, 1, 1], "aapka bank khata aaj band hone wala hai abhi mobile par aaya 6 digit otp bataiye"),

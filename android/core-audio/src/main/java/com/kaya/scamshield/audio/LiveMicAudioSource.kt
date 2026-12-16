@@ -2,7 +2,9 @@ package com.kaya.scamshield.audio
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
@@ -13,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +79,13 @@ class LiveMicAudioSource(
     private var audioRecord: AudioRecord? = null
     private var aec: AcousticEchoCanceler? = null
     private var ns: NoiseSuppressor? = null
+    private var recordingCallback: AudioManager.AudioRecordingCallback? = null
+
+    @Volatile
+    private var activeSessionId: Int = -1
+
+    @Volatile
+    private var clientSilencedByOs: Boolean = false
 
     @SuppressLint("MissingPermission")
     override fun start(scope: CoroutineScope) {
@@ -84,9 +94,11 @@ class LiveMicAudioSource(
         captureJob = scope.launch(Dispatchers.IO) {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
 
-            if (enableSpeakerphone && audioRouter != null && !audioRouter.isSpeakerphoneActive() && !audioRouter.isInCallMode()) {
+            if (enableSpeakerphone && audioRouter != null && !audioRouter.isSpeakerphoneActive()) {
                 audioRouter.enableSpeakerphone()
             }
+
+            registerOsSilenceCallback()
 
             val minBufBytes = AudioRecord.getMinBufferSize(
                 AudioConstants.SAMPLE_RATE_HZ,
@@ -94,7 +106,8 @@ class LiveMicAudioSource(
                 AudioFormat.ENCODING_PCM_16BIT
             ).coerceAtLeast(AudioConstants.FRAME_SAMPLES * 2 * 4)
 
-            val candidateChain = buildCandidateChain()
+            var lastInCallState = audioRouter?.isInCallMode() == true
+            var candidateChain = buildCandidateChain(inCall = lastInCallState)
             var chainIdx = 0
             val startNanos = SystemClock.elapsedRealtimeNanos()
             var frameIndex = 0L
@@ -110,11 +123,15 @@ class LiveMicAudioSource(
 
                     audioRecord = record
                     val sessionId = record.audioSessionId
+                    activeSessionId = sessionId
+                    clientSilencedByOs = false
+
                     // Never enable AEC by default during speakerphone capture (it cancels caller downlink voice)
                     val aecActive = if (enableAec) attachAec(sessionId) else false
                     val nsActive = if (enableNs) attachNs(sessionId) else false
 
                     var rotateToNextSource = false
+                    var restartChainForCallChange = false
                     var lowEnergyFrames = 0
                     var everHadSignal = false
                     var windowMaxPeak = 0f
@@ -126,13 +143,34 @@ class LiveMicAudioSource(
                         sampleRateHz = AudioConstants.SAMPLE_RATE_HZ,
                         active = true,
                         detail = "Listening via $prefLabel (AEC=${if (aecActive) "ON" else "OFF"})",
-                        audioSourceName = prefLabel
+                        audioSourceName = prefLabel,
+                        isClientSilenced = false
                     )
 
                     try {
                         record.startRecording()
                         val readBuffer = ShortArray(AudioConstants.FRAME_SAMPLES)
                         while (isActive && record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                            // Check if a phone call just connected/transitioned into MODE_IN_CALL
+                            if (frameIndex % 12L == 0L && audioRouter != null) {
+                                val nowInCall = audioRouter.isInCallMode()
+                                if (nowInCall && !lastInCallState) {
+                                    lastInCallState = true
+                                    if (enableSpeakerphone && !audioRouter.isSpeakerphoneActive()) {
+                                        audioRouter.enableSpeakerphone()
+                                    }
+                                    if (sourcePreference == LiveMicSourcePreference.AUTO) {
+                                        _health.value = _health.value.copy(
+                                            detail = "Call started — re-binding mic for active call..."
+                                        )
+                                        restartChainForCallChange = true
+                                        break
+                                    }
+                                } else if (!nowInCall && lastInCallState) {
+                                    lastInCallState = false
+                                }
+                            }
+
                             val readCount = record.read(readBuffer, 0, readBuffer.size, AudioRecord.READ_BLOCKING)
                             if (readCount == AudioConstants.FRAME_SAMPLES) {
                                 var framePeak = 0
@@ -143,29 +181,31 @@ class LiveMicAudioSource(
                                 val peakNorm = (framePeak / 32768f).coerceIn(0f, 1f)
                                 if (peakNorm > windowMaxPeak) windowMaxPeak = peakNorm
 
-                                if (framePeak < DEAD_MIC_PEAK_THRESHOLD_PCM) {
+                                if (framePeak < DEAD_MIC_PEAK_THRESHOLD_PCM || clientSilencedByOs) {
                                     lowEnergyFrames++
                                 } else {
                                     lowEnergyFrames = 0
                                     everHadSignal = true
-                                    if (_health.value.deadMicDetected) {
+                                    if (_health.value.deadMicDetected || _health.value.isClientSilenced) {
                                         _health.value = _health.value.copy(
                                             deadMicDetected = false,
+                                            isClientSilenced = false,
                                             peakAmplitude = peakNorm,
                                             detail = "Capturing 16kHz PCM ($prefLabel)"
                                         )
                                     }
                                 }
 
-                                // In AUTO mode, if initial source emits 1.2s (38 frames) of dead/zero PCM,
-                                // automatically probe the next HAL AudioSource (CAMCORDER/MIC/etc.)!
+                                // In AUTO mode, if initial source emits 1.2s of dead/zero PCM (or OS silenced),
+                                // automatically probe the next HAL AudioSource!
+                                val silencedDuringCall = clientSilencedByOs && lowEnergyFrames >= AUTO_PROBE_FRAMES_THRESHOLD
                                 if (sourcePreference == LiveMicSourcePreference.AUTO &&
-                                    !everHadSignal &&
-                                    lowEnergyFrames >= AUTO_PROBE_FRAMES_THRESHOLD &&
+                                    ((!everHadSignal && lowEnergyFrames >= AUTO_PROBE_FRAMES_THRESHOLD) || silencedDuringCall) &&
                                     chainIdx + 1 < candidateChain.size
                                 ) {
                                     _health.value = _health.value.copy(
-                                        detail = "$prefLabel returned 0 PCM — probing ${candidateChain[chainIdx + 1].second}..."
+                                        isClientSilenced = clientSilencedByOs,
+                                        detail = "$prefLabel ${if (clientSilencedByOs) "silenced by OS" else "0 PCM"} — probing ${candidateChain[chainIdx + 1].second}..."
                                     )
                                     rotateToNextSource = true
                                     break
@@ -176,19 +216,25 @@ class LiveMicAudioSource(
                                     val spkOn = audioRouter?.isSpeakerphoneActive() == true
                                     val diag = when {
                                         inCall && !spkOn ->
-                                            "Turn Speakerphone ON so mic can hear the caller ($prefLabel)"
+                                            "Turn Speakerphone ON so mic can hear caller ($prefLabel)"
+                                        clientSilencedByOs ->
+                                            "Android OS silenced mic during SIM call ($prefLabel). Keep Speakerphone ON or test VoIP/Demo."
                                         inCall ->
-                                            "Phone OS blocks third-party mic during SIM calls ($prefLabel). Works on VoIP calls or Demo Calls."
+                                            "SIM call audio blocked by OEM HAL ($prefLabel). Try VOICE_COMM/MIC or VoIP/Demo."
                                         else ->
                                             "No sound reaching $prefLabel — try switching capture source."
                                     }
                                     _health.value = _health.value.copy(
                                         deadMicDetected = true,
+                                        isClientSilenced = clientSilencedByOs,
                                         peakAmplitude = peakNorm,
                                         detail = diag
                                     )
                                 } else if (frameIndex % 8L == 0L) {
-                                    _health.value = _health.value.copy(peakAmplitude = windowMaxPeak)
+                                    _health.value = _health.value.copy(
+                                        peakAmplitude = windowMaxPeak,
+                                        isClientSilenced = clientSilencedByOs
+                                    )
                                     windowMaxPeak = 0f
                                 }
 
@@ -214,10 +260,18 @@ class LiveMicAudioSource(
                             }
                         }
                     } finally {
+                        activeSessionId = -1
                         releaseCurrentRecordOnly()
                     }
 
-                    if (rotateToNextSource) {
+                    if (restartChainForCallChange) {
+                        delay(350L)
+                        if (enableSpeakerphone && audioRouter != null && !audioRouter.isSpeakerphoneActive()) {
+                            audioRouter.enableSpeakerphone()
+                        }
+                        candidateChain = buildCandidateChain(inCall = true)
+                        chainIdx = 0
+                    } else if (rotateToNextSource) {
                         chainIdx++
                     } else {
                         break
@@ -241,6 +295,7 @@ class LiveMicAudioSource(
                     detail = "Missing RECORD_AUDIO permission: ${sec.message}"
                 )
             } finally {
+                unregisterOsSilenceCallback()
                 cleanupAudioEffectsAndRecord()
             }
         }
@@ -250,24 +305,59 @@ class LiveMicAudioSource(
         captureJob?.cancel()
         captureJob?.join()
         captureJob = null
+        unregisterOsSilenceCallback()
         cleanupAudioEffectsAndRecord()
     }
 
-    private fun buildCandidateChain(): List<Pair<Int, String>> {
+    private fun registerOsSilenceCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || audioRouter == null) return
+        val cb = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
+                val sid = activeSessionId
+                if (sid == -1 || configs == null) return
+                val mine = configs.firstOrNull { it.clientAudioSessionId == sid }
+                if (mine != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    clientSilencedByOs = mine.isClientSilenced
+                }
+            }
+        }
+        recordingCallback = cb
+        audioRouter.registerRecordingCallback(cb)
+    }
+
+    private fun unregisterOsSilenceCallback() {
+        val cb = recordingCallback ?: return
+        audioRouter?.unregisterRecordingCallback(cb)
+        recordingCallback = null
+        clientSilencedByOs = false
+    }
+
+    private fun buildCandidateChain(inCall: Boolean = false): List<Pair<Int, String>> {
         val ordered = mutableListOf<Pair<Int, String>>()
         sourcePreference.audioSourceId?.let { prefId ->
             ordered += prefId to sourcePreference.displayName
         }
-        // Try CAMCORDER & MIC first (avoid VOICE_COMMUNICATION returning silent 0s on cellular MODE_IN_CALL)
-        ordered += listOf(
-            MediaRecorder.AudioSource.CAMCORDER to "CAMCORDER",
-            MediaRecorder.AudioSource.MIC to "MIC",
-            MediaRecorder.AudioSource.VOICE_RECOGNITION to "VOICE_RECOG"
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            ordered += MediaRecorder.AudioSource.UNPROCESSED to "UNPROCESSED"
+        if (inCall) {
+            ordered += listOf(
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION to "VOICE_COMM",
+                MediaRecorder.AudioSource.MIC to "MIC",
+                MediaRecorder.AudioSource.CAMCORDER to "CAMCORDER",
+                MediaRecorder.AudioSource.VOICE_RECOGNITION to "VOICE_RECOG"
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                ordered += MediaRecorder.AudioSource.UNPROCESSED to "UNPROCESSED"
+            }
+        } else {
+            ordered += listOf(
+                MediaRecorder.AudioSource.CAMCORDER to "CAMCORDER",
+                MediaRecorder.AudioSource.MIC to "MIC",
+                MediaRecorder.AudioSource.VOICE_RECOGNITION to "VOICE_RECOG"
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                ordered += MediaRecorder.AudioSource.UNPROCESSED to "UNPROCESSED"
+            }
+            ordered += MediaRecorder.AudioSource.VOICE_COMMUNICATION to "VOICE_COMM"
         }
-        ordered += MediaRecorder.AudioSource.VOICE_COMMUNICATION to "VOICE_COMM"
         return ordered.distinctBy { it.first }
     }
 

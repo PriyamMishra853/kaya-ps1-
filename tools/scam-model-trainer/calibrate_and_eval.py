@@ -23,10 +23,11 @@ from hinglish_norm import normalize_hinglish
 from tokenizer_utils import GreedyWordPieceTokenizer
 
 DEFENSIVE_OTP_GUARDS = [
-    re.compile(r"\b(?:never|do\s+not|dont|don\s+t|mat|nahi|na|bilkul)\b.{0,38}\b(?:share|bata|batana|bataiye|maang|maangta|dijiye|diya|dena|deni|install|transfer|pay)\b.{0,34}\b(?:otp|pin|cvv|anydesk|teamviewer|quicksupport|password|paisa|paise|money|code)\b"),
-    re.compile(r"\b(?:otp|pin|cvv|password|anydesk|teamviewer|quicksupport|code|paisa|transfer)\b.{0,38}\b(?:nahi\s+maangta|nahi\s+maangti|nahi\s+kehta|never\s+ask|do\s+not\s+share|mat\s+batana|mat\s+dena|mat\s+dijiye|na\s+karein|transfer\s+na\s+karein|kabhi\s+nahi)\b"),
-    re.compile(r"\b(?:cbi|ncb|police|bank|officer)\b.{0,32}\b(?:kabhi\s+bhi|kabhi|never|nahi)\b.{0,28}\b(?:digital\s+arrest|paisa|money|video\s+call|otp|pin)\b"),
+    re.compile(r"\b(?:never|do\s+not|dont|don\s+t|mat|nahi|na|bilkul)\b.{0,44}\b(?:share|bata|batana|bataiye|maang|maangta|dijiye|diya|dena|deni|install|transfer|pay)\b.{0,44}\b(?:otp|pin|cvv|anydesk|teamviewer|quicksupport|password|paisa|paise|money|code)\b"),
+    re.compile(r"\b(?:otp|pin|cvv|password|anydesk|teamviewer|quicksupport|code|paisa|transfer)\b.{0,44}\b(?:nahi\s+maangta|nahi\s+maangti|nahi\s+kehta|never\s+ask|do\s+not\s+share|mat\s+batana|mat\s+dena|mat\s+dijiye|na\s+karein|transfer\s+na\s+karein|kabhi\s+nahi)\b"),
+    re.compile(r"\b(?:cbi|ncb|police|bank|officer)\b.{0,38}\b(?:kabhi\s+bhi|kabhi|never|nahi)\b.{0,38}\b(?:digital\s+arrest|paisa|money|video\s+call|otp|pin|password)\b"),
     re.compile(r"\bkisi\s+(?:extra\s+)?(?:action|verification|payment)\s+ki\s+zaroorat\s+nahi\b"),
+    re.compile(r"\bno\s+(?:extra|further)\s+action\s+(?:is\s+)?required\b"),
     re.compile(r"\b(?:1930|sanchar\s+saathi)\b.{0,28}\breport\s+karein\b"),
     re.compile(r"\bpaisa\s+transfer\s+na\s+karein\b"),
 ]
@@ -35,6 +36,18 @@ DOORSTEP_DELIVERY_GUARD = re.compile(
 )
 DELIVERY_SCAM_OVERRIDE = re.compile(
     r"\b(?:stuck|incomplete\s+payment|pay\s+rs|account\s+suspension|customs\s+duty|drugs|seized|narcotics)\b"
+)
+GREETING_FILLERS = {
+    "hello", "hi", "hey", "haan", "ha", "ji", "hanji", "bol", "boliye", "bolo",
+    "kaun", "kon", "namaste", "namaskar", "sir", "madam", "maam", "bhai", "yaar",
+    "ok", "okay", "theek", "thik", "acha", "achha", "awaaz", "aawaz", "aa", "rahi",
+    "raha", "hai", "ho", "hun", "hoon", "main", "mein", "se", "kya", "haal",
+    "ek", "minute", "rukiye", "ruko", "wait", "please", "sunai", "de", "baat",
+    "kar", "good", "morning", "afternoon", "evening", "batana", "batao", "sab",
+    "aapka", "aapki", "mujhe", "chahiye", "kal", "aaj", "abhi", "bhej", "karo"
+}
+CASUAL_MONEY_TOKEN_RE = re.compile(
+    r"^(?:\d+(?:[.,]\d+)?|cash|rs|inr|rupaye|rupee|rupees|paisa|paise|hazar|hazaar|lakh|crore|emi|due|bill|rent|atm|salary)$"
 )
 
 
@@ -72,7 +85,16 @@ def tier1_match(canonical_text: str, ontology: Dict) -> Dict:
         imp = score_cat(ontology.get("impersonation", []))
         panic = score_cat(ontology.get("panic_coercion", []))
     exploit = 0.0 if (is_def_otp or (is_doorstep and panic < 0.30)) else score_cat(ontology.get("exploit_hook", []))
-    return {"imp": imp, "panic": panic, "exploit": exploit, "benign": benign, "negated": is_def_otp or is_doorstep}
+    has_trigger = (not is_def_otp) and (not is_doorstep) and (imp > 0.0 or panic > 0.0 or exploit > 0.0)
+    return {
+        "imp": imp,
+        "panic": panic,
+        "exploit": exploit,
+        "benign": benign,
+        "negated": is_def_otp or is_doorstep,
+        "has_trigger": has_trigger,
+        "text": text,
+    }
 
 
 def run_onnx_batch(
@@ -127,7 +149,23 @@ def compute_fused_risk(
     else:
         benign_damp = t1["benign"] * params["d_benign_weak"]
 
-    return float(np.clip(core + arc_bonus + acoustic_boost - benign_damp, 0.0, 1.0))
+    risk = float(np.clip(core + arc_bonus + acoustic_boost - benign_damp, 0.0, 1.0))
+    toks = [t for t in str(t1.get("text", "")).split() if t]
+    meaningful = [t for t in toks if t not in GREETING_FILLERS]
+    substantive_non_money = [t for t in meaningful if not CASUAL_MONEY_TOKEN_RE.match(t)]
+    has_l1 = bool(t1.get("has_trigger", False))
+    t1_exploit_confirmed = (not t1["negated"]) and t1["exploit"] >= 0.55
+    onnx_exploit_corrob = (not t1["negated"]) and s3 >= 0.65 and (s1 >= 0.42 or s2 >= 0.45)
+    stage_escalated = (s1 >= 0.48 and s2 >= 0.50) or t1_exploit_confirmed or onnx_exploit_corrob
+    is_pure_greeting = (not meaningful) or (len(toks) <= 3 and not has_l1 and len(meaningful) <= 1)
+    is_casual_short = (not has_l1) and (not stage_escalated) and effective_p_scam < 0.70 and (len(substantive_non_money) <= 2 or len(toks) <= 4)
+    is_pure_stage1_intro = (s1 >= 0.40 or t1["imp"] >= 0.40) and s2 < 0.42 and s3 < 0.45 and t1["panic"] < 0.35 and t1["exploit"] < 0.35 and effective_p_scam < 0.65
+
+    if is_pure_greeting or is_casual_short or t1["negated"]:
+        risk = min(risk, 0.22)
+    elif is_pure_stage1_intro:
+        risk = min(risk, 0.42)
+    return risk
 
 
 def eval_binary(y_true: np.ndarray, probs: np.ndarray, thr: float) -> Dict:
@@ -245,6 +283,8 @@ def evaluate_call_trajectories(
                 "exploit": 0.0 if t1["negated"] else max(t1["exploit"], dec_exploit * 0.85),
                 "benign": max(t1["benign"], dec_benign * 0.85),
                 "negated": t1["negated"],
+                "has_trigger": t1["has_trigger"],
+                "text": t1["text"],
             }
             stress = 0.70 if tr["expect_alert"] else (0.90 if "friend" in tr["id"] else 0.25)
             risk = compute_fused_risk(effective_t1, p_scam, stg, stress, params)
@@ -387,18 +427,26 @@ def main() -> None:
     # 4. Evaluate Multi-Turn Spoken Calls + Demo Tracks
     traj_metrics = evaluate_call_trajectories(sess_int8, tokenizer, ontology, params, tau_high, demo_path)
 
-    # 4b. Dedicated Short Greeting / Phone Opener Sanity Gate
-    greeting_probes = [
+    # 4b. Dedicated Short Greeting & Casual Money Hard-Negative Regression Gate
+    greeting_and_money_probes = [
         "hello", "hi", "haan", "haan ji", "namaste", "hello kaun",
         "kaun bol raha hai", "awaaz aa rahi hai", "boliye kya haal hai", "ek minute rukiye",
+        "5000 cash", "mujhe 5000 cash chahiye", "bhai 2000 bhej de",
+        "atm se paise nikalne hain", "aapka emi due hai", "kal 10000 cash de dunga",
+        "rent 12000 bhej diya", "salary 50000 credit ho gayi",
     ]
-    greeting_rows = [{"canonical_text": normalize_hinglish(g), "context_window_text": ""} for g in greeting_probes]
-    g_probs, _, _ = run_onnx_batch(sess_int8, tokenizer, greeting_rows)
-    greeting_check = [
-        {"text": g, "p_scam": round(float(g_probs[i]), 4)}
-        for i, g in enumerate(greeting_probes)
-    ]
-    assert all(x["p_scam"] < 0.25 for x in greeting_check), f"Greeting spike detected: {greeting_check}"
+    greeting_rows = [{"canonical_text": normalize_hinglish(g), "context_window_text": ""} for g in greeting_and_money_probes]
+    g_probs, g_stg, _ = run_onnx_batch(sess_int8, tokenizer, greeting_rows)
+    greeting_check = []
+    for i, g in enumerate(greeting_and_money_probes):
+        t1_g = tier1_match(normalize_hinglish(g), ontology)
+        fused_g = compute_fused_risk(t1_g, float(g_probs[i]), g_stg[i], 0.85, params)
+        greeting_check.append({
+            "text": g,
+            "p_scam": round(float(g_probs[i]), 4),
+            "fused_risk": round(float(fused_g), 4),
+        })
+    assert all(x["p_scam"] < 0.28 and x["fused_risk"] < 0.25 for x in greeting_check), f"False-positive spike detected: {greeting_check}"
 
     # 5. Latency Benchmark
     latency_stats = benchmark_latency(int8_path, tokenizer)

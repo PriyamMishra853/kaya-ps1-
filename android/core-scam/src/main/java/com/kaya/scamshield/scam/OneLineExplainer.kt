@@ -47,9 +47,13 @@ object OneLineExplainer {
             0 -> null
             1 -> exploitLabels[0]
             else -> {
-                val first = exploitLabels[0].removeSuffix(" request")
+                val first = exploitLabels[0].removeSuffix(" screen-share request").removeSuffix(" request")
                 val second = exploitLabels[1].removeSuffix(" request")
-                "$first / $second request"
+                if (exploitLabels[0].contains("screen-share")) {
+                    "$first / $second"
+                } else {
+                    "$first / $second request"
+                }
             }
         }
 

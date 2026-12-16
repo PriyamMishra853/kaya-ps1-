@@ -222,4 +222,51 @@ class HybridScamDetectorTest {
             assertTrue("Expected clamped greeting score < 0.25, got ${v.riskScore}", v.riskScore < 0.25f)
         }
     }
+
+    @Test
+    fun `TC10 Casual money cash and EMI chatter stays SAFE even under high acoustic stress or ONNX bias`() = runTest {
+        val benignMoneyPhrases = listOf(
+            "5000 cash",
+            "mujhe 5000 cash chahiye",
+            "bhai 2000 bhej de",
+            "atm se paise nikalne hain",
+            "aapka emi due hai",
+            "kal 10000 cash de dunga",
+            "rent 12000 bhej diya"
+        )
+        for (phrase in benignMoneyPhrases) {
+            detector.resetSession()
+            val v = evalRaw(phrase, stress = 0.88f, tsMs = 500L)
+            assertEquals("Money phrase '$phrase' raised ${v.riskLevel}", RiskLevel.SAFE, v.riskLevel)
+            assertTrue("Money phrase '$phrase' riskScore=${v.riskScore} >= 0.30", v.riskScore < 0.30f)
+        }
+
+        // Simulate ONNX bias like pScam=0.73 on "5000 cash" / "aapka emi due hai"
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json")))
+        val cfg = ScamModelConfig.fromJsonStream(requireNotNull(cl.getResourceAsStream("models/scam_model_config.json")))
+        val biasedOnnx = object : Tier2IntentScorer {
+            override val backendName = "MoneyBiasMock"
+            override fun score(canonicalText: String) = scoreWithContext(canonicalText, "")
+            override fun scoreWithContext(latestTurn: String, contextWindowText: String) = Tier2IntentScores(
+                impersonation = 0.35f,
+                panicCoercion = 0.34f,
+                exploitHook = 0.62f, // simulates spurious cash -> S3 bias
+                benignAdvisory = 0.20f,
+                latencyMs = 4L,
+                pScam = 0.78f,
+                topArchetype = "Lottery_Reward_Scam",
+                topArchetypeProb = 0.65f,
+                hasTransformerOutputs = true
+            )
+            override fun release() = Unit
+        }
+        val d = HybridScamDetector(ontology = ontology, tier2Scorer = biasedOnnx, modelConfig = cfg)
+        for (phrase in benignMoneyPhrases) {
+            d.resetSession()
+            val v = d.evaluate(HinglishNormalizer.normalize(phrase), phrase, acousticStressScore = 0.75f, timestampMs = 500L)
+            assertEquals("Biased ONNX on '$phrase' caused ${v.riskLevel}", RiskLevel.SAFE, v.riskLevel)
+            assertTrue("Expected score < 0.30 for '$phrase', got ${v.riskScore}", v.riskScore < 0.30f)
+        }
+    }
 }

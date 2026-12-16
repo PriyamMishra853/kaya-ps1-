@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "model_file": "models/scam_classifier_int8.onnx",
+  "vocab_file": "models/scam_vocab.json",
+  "max_len": 128,
+  "archetypes": [
+    "Bank_KYC_OTP",
+    "Digital_Arrest_Police",
+    "Courier_Customs_Drugs",
+    "ScreenShare_UPI_Trap",
+    "Electricity_Utility",
+    "Tax_Challan_Threat",
+    "Job_Task_Scam",
+    "Lottery_Reward_Scam"
+  ],
+  "stages": [
+    "S1_IMPERSONATION",
+    "S2_PANIC_COERCION",
+    "S3_EXPLOIT_HOOK"
+  ],
+  "calibration": {
+    "scam_temperature": 1.125,
+    "stage_temperature": 1.0,
+    "tau_caution": 0.585,
+    "tau_high": 0.785,
+    "onnx_standalone_threshold": 0.35
+  },
+  "fusion_weights": {
+    "w_l1": 0.9,
+    "w_onnx": 0.96,
+    "b_s1_s2": 0.14,
+    "b_s3_arc": 0.18,
+    "b_direct_exploit": 0.18,
+    "d_benign_strong": 0.48,
+    "d_benign_weak": 0.15
+  }
+}

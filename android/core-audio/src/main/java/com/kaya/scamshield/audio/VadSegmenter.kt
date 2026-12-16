@@ -1,28 +1,38 @@
 package com.kaya.scamshield.audio
 
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlin.math.abs
 
 /**
  * Combines PcmRingBuffer, VadProcessor, and AcousticStressExtractor to emit:
  *  - Live [vadEvents] (every 32 ms frame) for HUD visualization
- *  - Rolling [speechChunks] (every ~416 ms stride while speaking + endpoint flush) for ASR
+ *  - Rolling [speechChunks] (every ~576 ms stride while speaking + endpoint flush) for ASR
  */
 class VadSegmenter(
     private val vadProcessor: VadProcessor,
     private val ringBuffer: PcmRingBuffer = PcmRingBuffer(),
     private val stressExtractor: AcousticStressExtractor = AcousticStressExtractor(),
-    private val speechThreshold: Float = 0.35f,
-    private val preRollFrames: Int = 8,        // 256 ms
-    private val strideFrames: Int = 14,        // 448 ms between rolling ASR chunks
-    private val maxWindowFrames: Int = 86,     // ~2752 ms rolling context (avoids mid-acronym OTP clipping)
-    private val hangoverFrames: Int = 13       // 416 ms silence before endpoint flush
+    private val speechThreshold: Float = 0.22f,
+    private val preRollFrames: Int = 10,        // 320 ms
+    private val strideFrames: Int = 18,         // 576 ms between rolling ASR chunks
+    private val maxWindowFrames: Int = 110,     // ~3.52 s rolling context for Whisper Hinglish
+    private val hangoverFrames: Int = 14        // 448 ms silence before endpoint flush
 ) {
-    private val _vadEvents = MutableSharedFlow<VadEvent>(extraBufferCapacity = 64)
+    private val _vadEvents = MutableSharedFlow<VadEvent>(
+        replay = 0,
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     val vadEvents: Flow<VadEvent> = _vadEvents.asSharedFlow()
 
-    private val _speechChunks = MutableSharedFlow<SpeechChunk>(extraBufferCapacity = 32)
+    private val _speechChunks = MutableSharedFlow<SpeechChunk>(
+        replay = 0,
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     val speechChunks: Flow<SpeechChunk> = _speechChunks.asSharedFlow()
 
     private var inSpeech = false
@@ -37,9 +47,14 @@ class VadSegmenter(
         val sampleStartBeforeWrite = ringBuffer.totalWrittenSamples()
         ringBuffer.write(frame.samples)
 
-        val prob = vadProcessor.detectSpeechProbability(frame.samples)
-        val isSpeechFrame = prob >= speechThreshold
         val features = stressExtractor.extract(frame.samples)
+        // Pre-VAD Soft-AGC on quiet speakerphone speech so Silero VAD sees audible caller audio
+        val vadInput = boostQuietSpeakerphoneFrame(frame.samples, features.peakLinear)
+        val prob = vadProcessor.detectSpeechProbability(vadInput)
+        val energySpeechFallback = features.rmsDb > -36f &&
+            features.zeroCrossingRate in 0.015f..0.42f &&
+            prob >= 0.10f
+        val isSpeechFrame = prob >= speechThreshold || energySpeechFallback
 
         _vadEvents.emit(
             VadEvent(
@@ -132,5 +147,14 @@ class VadSegmenter(
         vadProcessor.reset()
         stressExtractor.reset()
         ringBuffer.wipe()
+    }
+
+    private fun boostQuietSpeakerphoneFrame(samples: ShortArray, peakLinear: Float): ShortArray {
+        if (peakLinear !in 0.005f..0.22f) return samples
+        val gain = (0.35f / peakLinear).coerceAtMost(6.0f)
+        return ShortArray(samples.size) { idx ->
+            val scaled = (samples[idx] * gain).toInt()
+            scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
     }
 }

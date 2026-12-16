@@ -55,7 +55,7 @@ class SherpaOnnxAsrEngine(
     override val transcripts: Flow<TranscriptSegment> = _transcripts.asSharedFlow()
 
     private var recognizer: OfflineRecognizer? = null
-    private val segmentSeq = AtomicLong(0L)
+    private val utteranceSeq = AtomicLong(1L)
     private var totalLatencyMs = 0L
     private var processedCount = 0L
 
@@ -122,9 +122,9 @@ class SherpaOnnxAsrEngine(
                 if (a > peak) peak = a
                 v
             }
-            // Gentle soft-AGC boost for quiet speakerphone speech before Whisper Tiny
-            if (peak in 0.008f..0.38f) {
-                val gain = (0.65f / peak).coerceAtMost(6.5f)
+            // Soft-AGC boost for quiet speakerphone speech before Whisper Tiny
+            if (peak in 0.004f..0.45f) {
+                val gain = (0.68f / peak).coerceAtMost(8.0f)
                 for (i in floatSamples.indices) {
                     floatSamples[i] = (floatSamples[i] * gain).coerceIn(-1f, 1f)
                 }
@@ -151,8 +151,9 @@ class SherpaOnnxAsrEngine(
         totalLatencyMs += latencyMs
         val avgMs = totalLatencyMs / processedCount
 
-        val canonicalFull = HinglishNormalizer.normalize(rawDecoded)
-        val (deltaRaw, deltaCanonical) = deduper.appendAndExtractDelta(rawDecoded, canonicalFull)
+        val cleanedRaw = HinglishNormalizer.stripAsrArtifacts(rawDecoded)
+        val canonicalFull = HinglishNormalizer.normalize(cleanedRaw)
+        val (_, deltaCanonical) = deduper.appendAndExtractDelta(cleanedRaw, canonicalFull)
 
         _health.value = _health.value.copy(
             lastChunkLatencyMs = latencyMs,
@@ -165,11 +166,12 @@ class SherpaOnnxAsrEngine(
             }
         )
 
-        if (deltaCanonical.isNotEmpty()) {
+        val currentUttId = "utt-${utteranceSeq.get()}"
+        if (cleanedRaw.isNotEmpty() || canonicalFull.isNotEmpty()) {
             _transcripts.emit(
                 TranscriptSegment(
-                    id = "seg-${segmentSeq.incrementAndGet()}",
-                    rawText = deltaRaw.ifEmpty { deltaCanonical },
+                    id = currentUttId,
+                    rawText = cleanedRaw.ifEmpty { canonicalFull },
                     canonicalRomanText = deltaCanonical,
                     startMs = startMs,
                     endMs = endMs,
@@ -179,10 +181,14 @@ class SherpaOnnxAsrEngine(
                 )
             )
         }
+        if (isEndpointFlush) {
+            utteranceSeq.incrementAndGet()
+        }
     }
 
     override fun resetSession() {
         deduper.reset()
+        utteranceSeq.set(1L)
         totalLatencyMs = 0L
         processedCount = 0L
         _health.value = _health.value.copy(

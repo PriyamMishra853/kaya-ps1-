@@ -850,7 +850,24 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Live Hinglish Transcript", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Live Hinglish Transcript", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (state.isShieldActive) {
+                        Surface(
+                            color = if (state.deadMicDetected) CautionBg else SafeBg,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, if (state.deadMicDetected) CautionBorder else SafeBorder)
+                        ) {
+                            Text(
+                                text = if (state.deadMicDetected) "NO MIC" else "LIVE RAM",
+                                color = if (state.deadMicDetected) CautionAmber else SafeEmerald,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .clickable(onClick = onWipe)
@@ -865,34 +882,69 @@ private fun TranscriptConsoleCard(state: ShieldUiState, onWipe: () -> Unit) {
 
             if (state.transcriptEntries.isEmpty()) {
                 Text(
-                    text = "Ephemeral RAM only — nothing is saved or uploaded. Start Live Shield or a Demo call to view live speech.",
+                    text = if (state.isShieldActive) {
+                        "Listening (${state.asrLanguageCode.ifEmpty { "auto" }.uppercase()}) — speak on speakerphone to see live transcription here."
+                    } else {
+                        "Ephemeral RAM only — nothing is saved or uploaded. Start Live Shield or a Demo call to view live speech."
+                    },
                     color = TextMuted,
                     fontSize = 12.sp
                 )
             } else {
-                state.transcriptEntries.forEach { entry ->
+                state.transcriptEntries.asReversed().forEach { entry ->
                     val flagged = entry.matchedTriggers.isNotEmpty()
                     Surface(
-                        color = if (flagged) DangerBg else SubtleSurface,
+                        color = when {
+                            flagged -> DangerBg
+                            entry.isPartial -> Color(0xFFEFF6FF)
+                            else -> SubtleSurface
+                        },
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (flagged) DangerBorder else CardBorder),
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                flagged -> DangerBorder
+                                entry.isPartial -> Color(0xFFBFDBFE)
+                                else -> CardBorder
+                            }
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (flagged) DangerCrimson else SafeEmerald)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${entry.timestampMs}ms",
-                                    color = TextMuted,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    flagged -> DangerCrimson
+                                                    entry.isPartial -> BrandBlue
+                                                    else -> SafeEmerald
+                                                }
+                                            )
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "${entry.timestampMs}ms",
+                                        color = TextMuted,
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                if (entry.isPartial) {
+                                    Text(
+                                        text = "INTERPRETING...",
+                                        color = BrandBlue,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                             Text(text = entry.text, color = TextPrimary, fontSize = 13.sp)
                             if (flagged) {

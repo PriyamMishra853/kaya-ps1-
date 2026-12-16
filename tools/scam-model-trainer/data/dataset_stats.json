@@ -1,22 +1,22 @@
 {
   "raw_counts": {
     "ds1_dedup": 30,
-    "ds2_dedup": 3140,
-    "ds3_spoken": 261,
-    "total_unique": 3431
+    "ds2_dedup": 3137,
+    "ds3_spoken": 317,
+    "total_unique": 3484
   },
   "splits": {
-    "train_clean": 2457,
-    "train_augmented": 5190,
-    "val": 448,
-    "test": 526,
-    "test_asr_noisy": 526
+    "train_clean": 2532,
+    "train_augmented": 6514,
+    "val": 424,
+    "test": 528,
+    "test_asr_noisy": 528
   },
   "test_breakdown": {
-    "scam": 286,
-    "legit": 240,
-    "non_synthetic": 158,
-    "spoken_ds3": 100,
-    "hard_negatives": 126
+    "scam": 277,
+    "legit": 251,
+    "non_synthetic": 163,
+    "spoken_ds3": 102,
+    "hard_negatives": 122
   }
 }

@@ -8,10 +8,11 @@ class Tier1FuzzyMatcher(
     private val nanoClock: () -> Long = { System.nanoTime() }
 ) {
     private val defensiveOtpGuards = listOf(
-        Regex("""\b(?:never|do\s+not|dont|don\s+t|mat|nahi|na|bilkul)\b.{0,38}\b(?:share|bata|batana|bataiye|maang|maangta|dijiye|diya|dena|deni|install|transfer|pay)\b.{0,34}\b(?:otp|pin|cvv|anydesk|teamviewer|quicksupport|password|paisa|paise|money|code)\b"""),
-        Regex("""\b(?:otp|pin|cvv|password|anydesk|teamviewer|quicksupport|code|paisa|transfer)\b.{0,38}\b(?:nahi\s+maangta|nahi\s+maangti|nahi\s+kehta|never\s+ask|do\s+not\s+share|mat\s+batana|mat\s+dena|mat\s+dijiye|na\s+karein|transfer\s+na\s+karein|kabhi\s+nahi)\b"""),
-        Regex("""\b(?:cbi|ncb|police|bank|officer)\b.{0,32}\b(?:kabhi\s+bhi|kabhi|never|nahi)\b.{0,28}\b(?:digital\s+arrest|paisa|money|video\s+call|otp|pin)\b"""),
+        Regex("""\b(?:never|do\s+not|dont|don\s+t|mat|nahi|na|bilkul)\b.{0,44}\b(?:share|bata|batana|bataiye|maang|maangta|dijiye|diya|dena|deni|install|transfer|pay)\b.{0,44}\b(?:otp|pin|cvv|anydesk|teamviewer|quicksupport|password|paisa|paise|money|code)\b"""),
+        Regex("""\b(?:otp|pin|cvv|password|anydesk|teamviewer|quicksupport|code|paisa|transfer)\b.{0,44}\b(?:nahi\s+maangta|nahi\s+maangti|nahi\s+kehta|never\s+ask|do\s+not\s+share|mat\s+batana|mat\s+dena|mat\s+dijiye|na\s+karein|transfer\s+na\s+karein|kabhi\s+nahi)\b"""),
+        Regex("""\b(?:cbi|ncb|police|bank|officer)\b.{0,38}\b(?:kabhi\s+bhi|kabhi|never|nahi)\b.{0,38}\b(?:digital\s+arrest|paisa|money|video\s+call|otp|pin|password)\b"""),
         Regex("""\bkisi\s+(?:extra\s+)?(?:action|verification|payment)\s+ki\s+zaroorat\s+nahi\b"""),
+        Regex("""\bno\s+(?:extra|further)\s+action\s+(?:is\s+)?required\b"""),
         Regex("""\b(?:1930|sanchar\s+saathi)\b.{0,28}\breport\s+karein\b"""),
         Regex("""\bpaisa\s+transfer\s+na\s+karein\b""")
     )
@@ -38,7 +39,7 @@ class Tier1FuzzyMatcher(
         val isDefensiveOtpAdvisory = defensiveOtpGuards.any { it.containsMatchIn(text) }
         val isDoorstepDelivery = doorstepDeliveryGuard.containsMatchIn(text) && !deliveryScamOverride.containsMatchIn(text)
 
-        val benignScore = matchCategory("BENIGN_ADVISORY", text, tokens, bigrams, ontology.benignAdvisory, matched)
+        var benignScore = matchCategory("BENIGN_ADVISORY", text, tokens, bigrams, ontology.benignAdvisory, matched)
             .let { base -> if (isDefensiveOtpAdvisory) maxOf(base, 0.88f) else base }
 
         val impScore = if (isDefensiveOtpAdvisory) 0f else matchCategory("IMPERSONATION", text, tokens, bigrams, ontology.impersonation, matched)
