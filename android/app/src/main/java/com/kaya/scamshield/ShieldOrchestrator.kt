@@ -8,6 +8,9 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.telephony.PhoneStateListener
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.kaya.scamshield.asr.AsrConfig
 import com.kaya.scamshield.asr.AsrPipelineCoordinator
@@ -55,6 +58,7 @@ class ShieldOrchestrator(private val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val overlayManager = ScamAlertOverlayManager(appContext)
     private val guardianManager = GuardianAlertManager(appContext)
+    private val audioRouter = AudioRouter(appContext)
     private val wavAudioPlayer = WavAudioPlayer()
     private val latencyTracker = LatencyTracker(nanoClock = { SystemClock.elapsedRealtimeNanos() })
 
@@ -69,6 +73,7 @@ class ShieldOrchestrator(private val appContext: Context) {
     private var cachedWhisperAsr: SherpaOnnxAsrEngine? = null
     private var activeDetector: HybridScamDetector? = null
     private var sessionJobs = mutableListOf<Job>()
+    private var telephonyListenerRegistered = false
 
     @Volatile
     private var latestAcousticStress: Float = 0f
@@ -116,22 +121,68 @@ class ShieldOrchestrator(private val appContext: Context) {
         } else {
             true
         }
-        val callActive = try {
-            val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            am?.mode == AudioManager.MODE_IN_CALL || am?.mode == AudioManager.MODE_IN_COMMUNICATION
-        } catch (_: Throwable) {
-            false
+        val hasPhone = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasPhone && !telephonyListenerRegistered) {
+            registerTelephonyCallListener()
         }
+
+        val callActive = audioRouter.isInCallMode()
 
         _uiState.update {
             it.copy(
                 hasMicPermission = hasMic,
                 hasOverlayPermission = hasOverlay,
                 hasNotificationPermission = hasNotif,
+                hasPhonePermission = hasPhone,
                 hasSmsPermission = true,
-                isTelephonyCallActive = callActive
+                isTelephonyCallActive = callActive,
+                audioModeLabel = audioRouter.audioModeLabel(),
+                isSpeakerphoneOn = audioRouter.isSpeakerphoneActive(),
+                headsetConnected = audioRouter.isExternalHeadsetConnected()
             )
         }
+    }
+
+    @SuppressLint("MissingPermission", "DEPRECATION")
+    private fun registerTelephonyCallListener() {
+        val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+                    override fun onCallStateChanged(state: Int) {
+                        handleTelephonyCallState(state)
+                    }
+                }
+                tm.registerTelephonyCallback(appContext.mainExecutor, cb)
+            } else {
+                val listener = object : PhoneStateListener() {
+                    @Deprecated("Deprecated in Java")
+                    override fun onCallStateChanged(state: Int, phoneNumber: String?) {
+                        handleTelephonyCallState(state)
+                    }
+                }
+                tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
+            }
+            telephonyListenerRegistered = true
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun handleTelephonyCallState(callState: Int) {
+        val inCall = callState == TelephonyManager.CALL_STATE_OFFHOOK || audioRouter.isInCallMode()
+        _uiState.update {
+            it.copy(
+                isTelephonyCallActive = inCall,
+                audioModeLabel = audioRouter.audioModeLabel(),
+                isSpeakerphoneOn = audioRouter.isSpeakerphoneActive(),
+                headsetConnected = audioRouter.isExternalHeadsetConnected()
+            )
+        }
+        (activeSource as? LiveMicAudioSource)?.notifyCallTransition(inCall = inCall)
     }
 
     fun openGuardianSetup() {
@@ -244,7 +295,7 @@ class ShieldOrchestrator(private val appContext: Context) {
             activeAsrEngine = asr
 
             val micSource = LiveMicAudioSource(
-                audioRouter = AudioRouter(appContext),
+                audioRouter = audioRouter,
                 enableSpeakerphone = true,
                 enableAec = false, // Never echo-cancel speakerphone caller downlink voice
                 enableNs = false,
@@ -401,11 +452,22 @@ class ShieldOrchestrator(private val appContext: Context) {
 
         sessionJobs += scope.launch {
             source.health.collect { health ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { cur ->
+                    val safeDeadMicReason = if (health.deadMicDetected && cur.riskLevel == RiskLevel.SAFE) {
+                        "No clear call voice reaching mic — verify Speakerphone ON or switch source."
+                    } else {
+                        cur.oneLineReason
+                    }
+                    cur.copy(
                         audioHealthDetail = health.detail,
                         deadMicDetected = health.deadMicDetected,
-                        audioSourceName = health.audioSourceName
+                        isClientSilenced = health.isClientSilenced,
+                        audioSourceName = health.audioSourceName,
+                        audioModeLabel = audioRouter.audioModeLabel(),
+                        isSpeakerphoneOn = audioRouter.isSpeakerphoneActive(),
+                        headsetConnected = audioRouter.isExternalHeadsetConnected(),
+                        isTelephonyCallActive = audioRouter.isInCallMode() || cur.isTelephonyCallActive,
+                        oneLineReason = safeDeadMicReason
                     )
                 }
             }
@@ -426,17 +488,23 @@ class ShieldOrchestrator(private val appContext: Context) {
         }
 
         sessionJobs += scope.launch {
+            var evCounter = 0
             vadSegmenter.vadEvents.collect { ev ->
+                evCounter++
                 latestAcousticStress = ev.features.stressScore
                 val normalizedDb = ((ev.features.rmsDb + 55f) / 45f).coerceIn(0f, 1f)
-                _uiState.update {
-                    it.copy(
+                val refreshRoute = evCounter % 8 == 0
+                _uiState.update { cur ->
+                    cur.copy(
                         vadSpeechProb = ev.speechProbability,
                         acousticStress = ev.features.stressScore,
                         voiceEnergy = normalizedDb,
+                        voiceRmsDb = ev.features.rmsDb,
                         lowBandEnergy = ev.features.lowBandEnergy,
                         midBandEnergy = ev.features.midBandEnergy,
-                        highBandEnergy = ev.features.highBandEnergy
+                        highBandEnergy = ev.features.highBandEnergy,
+                        audioModeLabel = if (refreshRoute) audioRouter.audioModeLabel() else cur.audioModeLabel,
+                        isSpeakerphoneOn = if (refreshRoute) audioRouter.isSpeakerphoneActive() else cur.isSpeakerphoneOn
                     )
                 }
             }

@@ -40,6 +40,8 @@ class VadSegmenter(
     private var speechStartMs = 0L
     private var framesSinceLastEmit = 0
     private var silenceRunFrames = 0
+    private var voicedFramesInUtterance = 0
+    private var maxPeakInUtterance = 0f
     private var stressSum = 0f
     private var stressCount = 0
 
@@ -48,18 +50,19 @@ class VadSegmenter(
         ringBuffer.write(frame.samples)
 
         val features = stressExtractor.extract(frame.samples)
+        val isEnergyQualified = features.peakLinear >= 0.010f && features.rmsLinear >= 0.002f
         // Pre-VAD Soft-AGC on quiet speakerphone speech so Silero VAD sees audible caller audio
         val vadInput = boostQuietSpeakerphoneFrame(frame.samples, features.peakLinear)
         val prob = vadProcessor.detectSpeechProbability(vadInput)
         val energySpeechFallback = features.rmsDb > -36f &&
             features.zeroCrossingRate in 0.015f..0.42f &&
             prob >= 0.10f
-        val isSpeechFrame = prob >= speechThreshold || energySpeechFallback
+        val isSpeechFrame = (prob >= speechThreshold || energySpeechFallback) && isEnergyQualified
 
         _vadEvents.emit(
             VadEvent(
                 frame = frame,
-                speechProbability = prob,
+                speechProbability = if (isEnergyQualified) prob else minOf(prob, 0.15f),
                 isSpeech = isSpeechFrame,
                 features = features
             )
@@ -67,6 +70,10 @@ class VadSegmenter(
 
         if (isSpeechFrame) {
             silenceRunFrames = 0
+            voicedFramesInUtterance++
+            if (features.peakLinear > maxPeakInUtterance) {
+                maxPeakInUtterance = features.peakLinear
+            }
             stressSum += features.stressScore
             stressCount++
 
@@ -79,7 +86,7 @@ class VadSegmenter(
             }
 
             framesSinceLastEmit++
-            if (framesSinceLastEmit >= strideFrames) {
+            if (framesSinceLastEmit >= strideFrames && voicedFramesInUtterance >= 2) {
                 emitRollingChunk(
                     endMs = frame.relativeMs + AudioConstants.FRAME_DURATION_MS,
                     capturedAtNanos = frame.capturedAtNanos,
@@ -91,11 +98,13 @@ class VadSegmenter(
             silenceRunFrames++
             framesSinceLastEmit++
             if (silenceRunFrames >= hangoverFrames) {
-                emitRollingChunk(
-                    endMs = frame.relativeMs + AudioConstants.FRAME_DURATION_MS,
-                    capturedAtNanos = frame.capturedAtNanos,
-                    isEndpointFlush = true
-                )
+                if (voicedFramesInUtterance >= 2 && maxPeakInUtterance >= 0.012f) {
+                    emitRollingChunk(
+                        endMs = frame.relativeMs + AudioConstants.FRAME_DURATION_MS,
+                        capturedAtNanos = frame.capturedAtNanos,
+                        isEndpointFlush = true
+                    )
+                }
                 resetUtteranceState()
             }
         }
@@ -138,6 +147,8 @@ class VadSegmenter(
         speechStartMs = 0L
         framesSinceLastEmit = 0
         silenceRunFrames = 0
+        voicedFramesInUtterance = 0
+        maxPeakInUtterance = 0f
         stressSum = 0f
         stressCount = 0
     }

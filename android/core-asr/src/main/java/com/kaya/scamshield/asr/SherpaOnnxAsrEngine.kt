@@ -116,15 +116,22 @@ class SherpaOnnxAsrEngine(
         val decodeResult = withContext(inferenceDispatcher) {
             val tStart = nanoClock()
             var peak = 0f
+            var sumSq = 0.0
             val floatSamples = FloatArray(pcm16k.size) { idx ->
                 val v = pcm16k[idx] / 32768.0f
                 val a = kotlin.math.abs(v)
                 if (a > peak) peak = a
+                sumSq += v * v
                 v
             }
-            // Soft-AGC boost for quiet speakerphone speech before Whisper Tiny
-            if (peak in 0.004f..0.45f) {
-                val gain = (0.68f / peak).coerceAtMost(8.0f)
+            val rms = kotlin.math.sqrt(sumSq / pcm16k.size.coerceAtLeast(1)).toFloat()
+            // Skip near-silent / dead-mic chunks so Whisper never hallucinates on static noise
+            if (peak < 0.012f || rms < 0.002f) {
+                return@withContext null
+            }
+            // Bounded Soft-AGC boost for quiet speakerphone speech before Whisper Tiny
+            if (peak in 0.012f..0.45f) {
+                val gain = (0.62f / peak).coerceAtMost(5.5f)
                 for (i in floatSamples.indices) {
                     floatSamples[i] = (floatSamples[i] * gain).coerceIn(-1f, 1f)
                 }
@@ -141,7 +148,7 @@ class SherpaOnnxAsrEngine(
             val tEnd = nanoClock()
             val latencyMs = ((tEnd - tStart) / 1_000_000L).coerceAtLeast(0L)
             Triple(text, latencyMs, tEnd)
-        }
+        } ?: return
 
         val rawDecoded = decodeResult.first
         val latencyMs = decodeResult.second

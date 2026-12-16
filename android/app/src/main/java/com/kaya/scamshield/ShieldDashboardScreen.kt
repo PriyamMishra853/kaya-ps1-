@@ -90,6 +90,7 @@ fun ShieldDashboardScreen(
     onRequestMicPermission: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onRequestPhonePermission: () -> Unit,
     onRequestSmsPermission: () -> Unit,
     onPickContact: () -> Unit,
     onOpenGuardianSetup: () -> Unit,
@@ -136,13 +137,14 @@ fun ShieldDashboardScreen(
                 TopHeaderBar(state = state, onOpenGuardianSetup = onOpenGuardianSetup)
             }
 
-            if (!state.hasMicPermission || !state.hasOverlayPermission || !state.hasNotificationPermission) {
+            if (!state.hasMicPermission || !state.hasOverlayPermission || !state.hasNotificationPermission || !state.hasPhonePermission) {
                 item {
                     PermissionsCard(
                         state = state,
                         onRequestMic = onRequestMicPermission,
                         onRequestOverlay = onRequestOverlayPermission,
-                        onRequestNotif = onRequestNotificationPermission
+                        onRequestNotif = onRequestNotificationPermission,
+                        onRequestPhone = onRequestPhonePermission
                     )
                 }
             }
@@ -302,12 +304,14 @@ private fun TopHeaderBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PermissionsCard(
     state: ShieldUiState,
     onRequestMic: () -> Unit,
     onRequestOverlay: () -> Unit,
-    onRequestNotif: () -> Unit
+    onRequestNotif: () -> Unit,
+    onRequestPhone: () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = CautionBg),
@@ -316,24 +320,33 @@ private fun PermissionsCard(
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Permissions Needed for Live Protection",
+                text = "Permissions Needed for Live Call Protection",
                 color = CautionAmber,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 if (!state.hasMicPermission) {
-                    OutlinedButton(onClick = onRequestMic, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = onRequestMic) {
                         Text("Grant Mic", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
+                if (!state.hasPhonePermission) {
+                    OutlinedButton(onClick = onRequestPhone) {
+                        Text("Call State", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
+                    }
+                }
                 if (!state.hasOverlayPermission) {
-                    OutlinedButton(onClick = onRequestOverlay, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = onRequestOverlay) {
                         Text("Allow Overlay", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
                 if (!state.hasNotificationPermission) {
-                    OutlinedButton(onClick = onRequestNotif, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = onRequestNotif) {
                         Text("Allow Alerts", fontSize = 11.sp, color = TextPrimary, maxLines = 1)
                     }
                 }
@@ -1002,7 +1015,7 @@ private fun ExpandableDiagnosticsCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${state.privacyAudit.modelsVerifiedCount}/${state.privacyAudit.totalModelsExpected} local models • ${state.audioSourceName} • ${if (state.allMeasurements.isNotEmpty()) "${state.allMeasurements.size} SLA logs" else "Tap to expand"}",
+                        text = "${state.privacyAudit.modelsVerifiedCount}/${state.privacyAudit.totalModelsExpected} local models • ${state.audioModeLabel} • ${state.audioSourceName}",
                         color = TextMuted,
                         fontSize = 11.sp
                     )
@@ -1018,6 +1031,20 @@ private fun ExpandableDiagnosticsCard(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state.thermalThrottled) {
                         Text("THERMAL THROTTLE ACTIVE", color = CautionAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(
+                        color = SubtleSurface,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, CardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "HAL: ${state.audioModeLabel} • Spk=${if (state.isSpeakerphoneOn) "ON" else "OFF"} • Src=${state.audioSourceName} • OS-Lock=${if (state.isClientSilenced) "YES" else "NO"} • ${state.voiceRmsDb.toInt()} dB",
+                            color = if (state.isClientSilenced) DangerCrimson else TextPrimary,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
                     }
                     Text("Audio: ${state.audioHealthDetail}", color = TextSecondary, fontSize = 11.sp)
                     Text("ASR: ${state.asrHealthDetail}", color = TextSecondary, fontSize = 11.sp)

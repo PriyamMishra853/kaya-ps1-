@@ -122,10 +122,16 @@ object HinglishNormalizer {
         """\bomp\b.{0,28}\b(?:share|bataiye|batao|batana|bhejiye|bhej|send|enter|verify|confirm|number|pin|aaya|code)\b"""
     )
 
+    private val HALLUCINATED_FILLER_REGEX = Regex(
+        """^(?:thank\s+you(?:\s+very\s+much)?|thanks\s+for\s+watching|you|the|bye+|okay\.?|[.\s,!?-]+)$""",
+        RegexOption.IGNORE_CASE
+    )
+
     fun stripAsrArtifacts(raw: String): String {
-        return ARTIFACT_REGEX.replace(raw, " ")
+        val cleaned = ARTIFACT_REGEX.replace(raw, " ")
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
+        return if (HALLUCINATED_FILLER_REGEX.matches(cleaned)) "" else cleaned
     }
 
     fun normalize(rawText: String): String {

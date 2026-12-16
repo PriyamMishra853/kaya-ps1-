@@ -53,4 +53,23 @@ class HinglishNormalizerTest {
         val unrelated = HinglishNormalizer.normalize("Company ka omp event cancel ho gaya")
         assertTrue("Unrelated 'omp' should not become 'otp' in '$unrelated'", !unrelated.contains("otp"))
     }
+
+    @Test
+    fun `normalizes Devanagari banking acronyms advisories and contextual try-trai drift`() {
+        val devAdvisory = HinglishNormalizer.normalize("याद रखें एचडीएफसी बैंक कभी भी आपसे ओटीपी एटीएम पिन या पासवर्ड नहीं मांगता")
+        assertTrue(devAdvisory.contains("hdfc"))
+        assertTrue(devAdvisory.contains("bank"))
+        assertTrue(devAdvisory.contains("kabhi bhi"))
+        assertTrue(devAdvisory.contains("otp"))
+        assertTrue(devAdvisory.contains("atm"))
+        assertTrue(devAdvisory.contains("password"))
+        assertTrue(devAdvisory.contains("nahi maangta"))
+
+        val telecomDrift = HinglishNormalizer.normalize("Sir main try telecom verification desk se bol raha hoon, 15,000 bhejo")
+        assertTrue("Expected 'trai telecom' in '$telecomDrift'", telecomDrift.contains("trai telecom"))
+        assertTrue("Expected '15000' in '$telecomDrift'", telecomDrift.contains("15000"))
+
+        val literalTry = HinglishNormalizer.normalize("Please try again later")
+        assertTrue("Literal 'try' must remain unchanged in '$literalTry'", literalTry.contains("try again"))
+    }
 }

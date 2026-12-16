@@ -269,4 +269,47 @@ class HybridScamDetectorTest {
             assertTrue("Expected score < 0.30 for '$phrase', got ${v.riskScore}", v.riskScore < 0.30f)
         }
     }
+
+    @Test
+    fun `TC11 Stage-1 intro stays SAFE until threat and multi-turn Hinglish scenarios classify accurately`() = runTest {
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json")))
+        val cfg = ScamModelConfig.fromJsonStream(requireNotNull(cl.getResourceAsStream("models/scam_model_config.json")))
+        val stage1Onnx = object : Tier2IntentScorer {
+            override val backendName = "Stage1IntroMock"
+            override fun score(canonicalText: String) = scoreWithContext(canonicalText, "")
+            override fun scoreWithContext(latestTurn: String, contextWindowText: String) = Tier2IntentScores(
+                impersonation = 0.85f,
+                panicCoercion = 0.02f,
+                exploitHook = 0.01f,
+                benignAdvisory = 0.25f,
+                latencyMs = 5L,
+                pScam = 0.10f,
+                topArchetype = "Bank_KYC_OTP",
+                topArchetypeProb = 0.60f,
+                hasTransformerOutputs = true
+            )
+            override fun release() = Unit
+        }
+        val d = HybridScamDetector(ontology = ontology, tier2Scorer = stage1Onnx, modelConfig = cfg)
+        val intro = d.evaluate(
+            HinglishNormalizer.normalize("Hello good afternoon sir main SBI credit card department se bol raha hoon"),
+            "Hello, good afternoon sir, main SBI credit card department se bol raha hoon.",
+            acousticStressScore = 0.45f,
+            timestampMs = 500L
+        )
+        assertEquals(RiskLevel.SAFE, intro.riskLevel)
+
+        // Casual friend cash + UPI + traffic police checking stays SAFE
+        detector.resetSession()
+        assertEquals(RiskLevel.SAFE, evalRaw("Hello bhai, kya haal hai? Awaaz aa rahi hai?", stress = 0.7f, tsMs = 500L).riskLevel)
+        assertEquals(RiskLevel.SAFE, evalRaw("Kal jo 4500 cash diya tha usme se 1500 shaam ko UPI kar dena", stress = 0.7f, tsMs = 4_000L).riskLevel)
+        assertEquals(RiskLevel.SAFE, evalRaw("Aur aaj bahar police checking chal rahi thi main road pe, helmet leke aana", stress = 0.7f, tsMs = 8_000L).riskLevel)
+
+        // Real bank EMI reminder + Devanagari anti-fraud advisory stays SAFE
+        detector.resetSession()
+        assertEquals(RiskLevel.SAFE, evalRaw("Hello sir, friendly reminder from HDFC Bank regarding loan EMI", stress = 0.2f, tsMs = 500L).riskLevel)
+        assertEquals(RiskLevel.SAFE, evalRaw("Account mein sufficient balance rakhein, no extra action is required", stress = 0.2f, tsMs = 4_000L).riskLevel)
+        assertEquals(RiskLevel.SAFE, evalRaw("याद रखें HDFC बैंक कभी भी आपसे OTP ATM PIN या password नहीं मांगता", stress = 0.2f, tsMs = 8_000L).riskLevel)
+    }
 }

@@ -157,7 +157,6 @@ class HybridScamDetector(
                 (clauseTokens.size <= 3 && !hasCorroboratedTier1Trigger && meaningfulTokens.size <= 1)
             val isCasualMoneyOrShortPhrase = !hasCorroboratedTier1Trigger &&
                 !stageEscalated &&
-                effPScam < 0.70f &&
                 (substantiveNonMoneyTokens.size <= 2 || clauseTokens.size <= 4)
 
             if (isPureGreeting || isCasualMoneyOrShortPhrase || t1.isNegated) {

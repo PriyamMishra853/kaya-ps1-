@@ -20,10 +20,10 @@
   ],
   "calibration": {
     "scam_temperature": 1.125,
-    "stage_temperature": 1.0,
+    "stage_temperature": 1.125,
     "tau_caution": 0.585,
     "tau_high": 0.785,
-    "onnx_standalone_threshold": 0.35
+    "onnx_standalone_threshold": 0.41
   },
   "fusion_weights": {
     "w_l1": 0.9,

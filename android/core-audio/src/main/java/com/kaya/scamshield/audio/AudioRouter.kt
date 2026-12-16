@@ -62,6 +62,41 @@ class AudioRouter(context: Context) {
         }
     }
 
+    fun currentAudioMode(): Int {
+        return try {
+            audioManager.mode
+        } catch (_: Exception) {
+            AudioManager.MODE_NORMAL
+        }
+    }
+
+    fun audioModeLabel(): String {
+        return when (currentAudioMode()) {
+            AudioManager.MODE_IN_CALL -> "IN_CALL (SIM)"
+            AudioManager.MODE_IN_COMMUNICATION -> "IN_COMM (VoIP)"
+            AudioManager.MODE_RINGTONE -> "RINGTONE"
+            else -> "NORMAL"
+        }
+    }
+
+    fun isExternalHeadsetConnected(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { dev ->
+                    dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        dev.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                        dev.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && dev.type == AudioDeviceInfo.TYPE_USB_HEADSET) ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                }
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun registerRecordingCallback(callback: AudioManager.AudioRecordingCallback) {
         try {
             audioManager.registerAudioRecordingCallback(callback, null)

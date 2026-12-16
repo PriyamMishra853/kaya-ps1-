@@ -87,6 +87,17 @@ class LiveMicAudioSource(
     @Volatile
     private var clientSilencedByOs: Boolean = false
 
+    @Volatile
+    private var externalCallTransitionPending: Boolean = false
+
+    @Volatile
+    private var externalInCallHint: Boolean = false
+
+    fun notifyCallTransition(inCall: Boolean) {
+        externalInCallHint = inCall
+        externalCallTransitionPending = true
+    }
+
     @SuppressLint("MissingPermission")
     override fun start(scope: CoroutineScope) {
         if (captureJob?.isActive == true) return
@@ -151,23 +162,23 @@ class LiveMicAudioSource(
                         record.startRecording()
                         val readBuffer = ShortArray(AudioConstants.FRAME_SAMPLES)
                         while (isActive && record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
-                            // Check if a phone call just connected/transitioned into MODE_IN_CALL
-                            if (frameIndex % 12L == 0L && audioRouter != null) {
-                                val nowInCall = audioRouter.isInCallMode()
-                                if (nowInCall && !lastInCallState) {
-                                    lastInCallState = true
-                                    if (enableSpeakerphone && !audioRouter.isSpeakerphoneActive()) {
+                            // Check if telephony callback or AudioManager mode signaled a call connect/disconnect
+                            if (frameIndex % 5L == 0L && audioRouter != null) {
+                                val nowInCall = audioRouter.isInCallMode() || externalInCallHint
+                                if (externalCallTransitionPending || nowInCall != lastInCallState) {
+                                    externalCallTransitionPending = false
+                                    lastInCallState = nowInCall
+                                    if (enableSpeakerphone) {
                                         audioRouter.enableSpeakerphone()
                                     }
-                                    if (sourcePreference == LiveMicSourcePreference.AUTO) {
+                                    if (sourcePreference == LiveMicSourcePreference.AUTO || nowInCall) {
                                         _health.value = _health.value.copy(
-                                            detail = "Call started — re-binding mic for active call..."
+                                            deadMicDetected = false,
+                                            detail = "Call state changed (${audioRouter.audioModeLabel()}) — settling audio HAL..."
                                         )
                                         restartChainForCallChange = true
                                         break
                                     }
-                                } else if (!nowInCall && lastInCallState) {
-                                    lastInCallState = false
                                 }
                             }
 
@@ -196,11 +207,14 @@ class LiveMicAudioSource(
                                     }
                                 }
 
-                                // In AUTO mode, if initial source emits 1.2s of dead/zero PCM (or OS silenced),
-                                // automatically probe the next HAL AudioSource!
-                                val silencedDuringCall = clientSilencedByOs && lowEnergyFrames >= AUTO_PROBE_FRAMES_THRESHOLD
+                                // In AUTO mode, rotate to the next HAL AudioSource if:
+                                //  1. Initial source delivers 1.2s of zero/dead PCM before any signal
+                                //  2. Previously active pre-call source goes silent for ~1.5s (OEM muted on call start)
+                                //  3. OS AudioRecordingCallback marks our session isClientSilenced()
+                                val silencedDuringCall = clientSilencedByOs && lowEnergyFrames >= OS_SILENCE_PROBE_FRAMES
+                                val postSignalDead = everHadSignal && lowEnergyFrames >= POST_SIGNAL_DEAD_ROTATE_FRAMES
                                 if (sourcePreference == LiveMicSourcePreference.AUTO &&
-                                    ((!everHadSignal && lowEnergyFrames >= AUTO_PROBE_FRAMES_THRESHOLD) || silencedDuringCall) &&
+                                    ((!everHadSignal && lowEnergyFrames >= AUTO_PROBE_FRAMES_THRESHOLD) || postSignalDead || silencedDuringCall) &&
                                     chainIdx + 1 < candidateChain.size
                                 ) {
                                     _health.value = _health.value.copy(
@@ -212,17 +226,21 @@ class LiveMicAudioSource(
                                 }
 
                                 if (lowEnergyFrames >= DEAD_MIC_FRAMES_THRESHOLD && lowEnergyFrames % 16 == 0) {
-                                    val inCall = audioRouter?.isInCallMode() == true
+                                    val inCall = audioRouter?.isInCallMode() == true || externalInCallHint
                                     val spkOn = audioRouter?.isSpeakerphoneActive() == true
+                                    val headsetOn = audioRouter?.isExternalHeadsetConnected() == true
+                                    val modeLabel = audioRouter?.audioModeLabel() ?: "NORMAL"
                                     val diag = when {
+                                        headsetOn ->
+                                            "Bluetooth/Headset active ($modeLabel) — switch audio to Phone Speaker."
                                         inCall && !spkOn ->
-                                            "Turn Speakerphone ON so mic can hear caller ($prefLabel)"
+                                            "Turn Speakerphone ON so mic can hear caller ($prefLabel • $modeLabel)"
                                         clientSilencedByOs ->
-                                            "Android OS silenced mic during SIM call ($prefLabel). Keep Speakerphone ON or test VoIP/Demo."
+                                            "OS silenced mic during $modeLabel ($prefLabel). Keep Speakerphone ON or use VoIP/Demo."
                                         inCall ->
-                                            "SIM call audio blocked by OEM HAL ($prefLabel). Try VOICE_COMM/MIC or VoIP/Demo."
+                                            "OEM HAL blocked SIM call mic ($prefLabel • $modeLabel). Try CAMCORDER/MIC or VoIP/Demo."
                                         else ->
-                                            "No sound reaching $prefLabel — try switching capture source."
+                                            "No sound reaching $prefLabel ($modeLabel) — check mic or switch source."
                                     }
                                     _health.value = _health.value.copy(
                                         deadMicDetected = true,
@@ -265,11 +283,11 @@ class LiveMicAudioSource(
                     }
 
                     if (restartChainForCallChange) {
-                        delay(350L)
-                        if (enableSpeakerphone && audioRouter != null && !audioRouter.isSpeakerphoneActive()) {
+                        delay(CALL_HAL_SETTLE_MS)
+                        if (enableSpeakerphone && audioRouter != null) {
                             audioRouter.enableSpeakerphone()
                         }
-                        candidateChain = buildCandidateChain(inCall = true)
+                        candidateChain = buildCandidateChain(inCall = lastInCallState)
                         chainIdx = 0
                     } else if (rotateToNextSource) {
                         chainIdx++
@@ -441,12 +459,15 @@ class LiveMicAudioSource(
     private fun cleanupAudioEffectsAndRecord() {
         releaseCurrentRecordOnly()
         audioRouter?.restoreRouting()
-        _health.value = _health.value.copy(active = false, deadMicDetected = false, detail = "Stopped")
+        _health.value = _health.value.copy(active = false, deadMicDetected = false, isClientSilenced = false, detail = "Stopped")
     }
 
     companion object {
         private const val DEAD_MIC_PEAK_THRESHOLD_PCM = 60 // < 0.0018 peak amplitude (digital mute / OEM block)
         private const val AUTO_PROBE_FRAMES_THRESHOLD = 38 // ~1.2s per source before probing next HAL path
+        private const val OS_SILENCE_PROBE_FRAMES = 24     // ~0.77s when OS reports isClientSilenced=true
+        private const val POST_SIGNAL_DEAD_ROTATE_FRAMES = 48 // ~1.54s zero PCM after prior signal
         private const val DEAD_MIC_FRAMES_THRESHOLD = 65   // 65 * 32ms = 2.08 seconds
+        private const val CALL_HAL_SETTLE_MS = 450L
     }
 }

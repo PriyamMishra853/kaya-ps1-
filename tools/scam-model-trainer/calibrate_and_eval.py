@@ -158,7 +158,7 @@ def compute_fused_risk(
     onnx_exploit_corrob = (not t1["negated"]) and s3 >= 0.65 and (s1 >= 0.42 or s2 >= 0.45)
     stage_escalated = (s1 >= 0.48 and s2 >= 0.50) or t1_exploit_confirmed or onnx_exploit_corrob
     is_pure_greeting = (not meaningful) or (len(toks) <= 3 and not has_l1 and len(meaningful) <= 1)
-    is_casual_short = (not has_l1) and (not stage_escalated) and effective_p_scam < 0.70 and (len(substantive_non_money) <= 2 or len(toks) <= 4)
+    is_casual_short = (not has_l1) and (not stage_escalated) and (len(substantive_non_money) <= 2 or len(toks) <= 4)
     is_pure_stage1_intro = (s1 >= 0.40 or t1["imp"] >= 0.40) and s2 < 0.42 and s3 < 0.45 and t1["panic"] < 0.35 and t1["exploit"] < 0.35 and effective_p_scam < 0.65
 
     if is_pure_greeting or is_casual_short or t1["negated"]:
