@@ -40,5 +40,9 @@ class PrivacyManifestGuardTest {
             "APK must declare FOREGROUND_SERVICE_MICROPHONE",
             xmlWithoutComments.contains("android.permission.FOREGROUND_SERVICE_MICROPHONE")
         )
+        assertTrue(
+            "APK must declare BIND_ACCESSIBILITY_SERVICE for assistive VOICE_RECOGNITION capture",
+            xmlWithoutComments.contains("android.permission.BIND_ACCESSIBILITY_SERVICE")
+        )
     }
 }

@@ -51,7 +51,8 @@ class LiveMicAudioSource(
     private val enableSpeakerphone: Boolean = true,
     private val enableAec: Boolean = false,
     private val enableNs: Boolean = false,
-    private val sourcePreference: LiveMicSourcePreference = LiveMicSourcePreference.AUTO
+    private val sourcePreference: LiveMicSourcePreference = LiveMicSourcePreference.AUTO,
+    private val preferVoiceRecognitionFirst: Boolean = false
 ) : AudioFrameSource {
 
     override val mode: AudioMode = AudioMode.LIVE_SPEAKERPHONE
@@ -235,10 +236,12 @@ class LiveMicAudioSource(
                                             "Bluetooth/Headset active ($modeLabel) — switch audio to Phone Speaker."
                                         inCall && !spkOn ->
                                             "Turn Speakerphone ON so mic can hear caller ($prefLabel • $modeLabel)"
+                                        clientSilencedByOs && !preferVoiceRecognitionFirst ->
+                                            "OS silenced mic during $modeLabel ($prefLabel) — enable Accessibility Audio Shield or use VoIP/Demo."
                                         clientSilencedByOs ->
-                                            "OS silenced mic during $modeLabel ($prefLabel). Keep Speakerphone ON or use VoIP/Demo."
+                                            "OEM HAL locked SIM mic even with Accessibility ON ($prefLabel) — works on VoIP/Two-Phone/Demo."
                                         inCall ->
-                                            "OEM HAL blocked SIM call mic ($prefLabel • $modeLabel). Try CAMCORDER/MIC or VoIP/Demo."
+                                            "OEM HAL blocked SIM call mic ($prefLabel • $modeLabel). Try VOICE_RECOG/MIC or VoIP/Demo."
                                         else ->
                                             "No sound reaching $prefLabel ($modeLabel) — check mic or switch source."
                                     }
@@ -354,6 +357,10 @@ class LiveMicAudioSource(
         val ordered = mutableListOf<Pair<Int, String>>()
         sourcePreference.audioSourceId?.let { prefId ->
             ordered += prefId to sourcePreference.displayName
+        }
+        // Android CDD permits concurrent mic capture specifically for AccessibilityServices using VOICE_RECOGNITION.
+        if (preferVoiceRecognitionFirst) {
+            ordered += MediaRecorder.AudioSource.VOICE_RECOGNITION to "VOICE_RECOG"
         }
         if (inCall) {
             ordered += listOf(

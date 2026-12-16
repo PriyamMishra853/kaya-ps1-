@@ -7,7 +7,7 @@ Detects Indian Hinglish fraud calls in **< 3 seconds**, explains *why* in **one 
 
 <br/>
 
-[![Download Android APK (v3.0.0)](https://img.shields.io/badge/⬇_Download_Android_APK-v3.0.0_Release_(198_MB)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.0.0.apk)
+[![Download Android APK (v3.1.0)](https://img.shields.io/badge/⬇_Download_Android_APK-v3.1.0_Release_(198_MB)-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.1.0.apk)
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B_(API_26%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](#8-final-apk-deliverable--privacy-proof)
 [![Zero Cloud](https://img.shields.io/badge/Privacy-0_Internet_Permissions-059669?style=flat-square&logo=lock&logoColor=white)](#8-final-apk-deliverable--privacy-proof)
@@ -15,7 +15,7 @@ Detects Indian Hinglish fraud calls in **< 3 seconds**, explains *why* in **one 
 [![Latency SLA](https://img.shields.io/badge/Alert_Latency-%3C_3000_ms_SLA-2563EB?style=flat-square)](#4-system-architecture--core-pipelines)
 [![Tests](https://img.shields.io/badge/Tests-39%2F39_Passing-10B981?style=flat-square)](#7-developer-setup-build--test-verification)
 
-**[Direct `.apk` Download (`LiveScamCallShield-v3.0.0.apk` · 198 MB Release Build)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.0.0.apk)** · Or browse **[GitHub Releases](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v3.0.0)** directly.
+**[Direct `.apk` Download (`LiveScamCallShield-v3.1.0.apk` · 198 MB Release Build)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.1.0.apk)** · Or browse **[GitHub Releases](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v3.1.0)** directly.
 
 </div>
 
@@ -188,20 +188,22 @@ kaya-ps1-/
 No coding, account, or internet connection is needed to try the app on any **Android 8.0+ phone**.
 
 ### Step 1: Download & Install on Your Phone (Play Protect & Browser Guide)
-1. Open this GitHub page on your Android phone and tap **[Download Android APK (v3.0.0)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.0.0.apk)** (or open [GitHub Releases](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v3.0.0) and tap **`LiveScamCallShield-v3.0.0.apk`**).
+1. Open this GitHub page on your Android phone and tap **[Download Android APK (v3.1.0)](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.1.0.apk)** (or open [GitHub Releases](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v3.1.0) and tap **`LiveScamCallShield-v3.1.0.apk`**).
 2. If Chrome says *"File might be harmful"*, tap **Download anyway** (standard Chrome prompt for any `.apk` downloaded outside Google Play).
-3. Open **Files** → **Downloads** → tap **`LiveScamCallShield-v3.0.0.apk`**.
+3. Open **Files** → **Downloads** → tap **`LiveScamCallShield-v3.1.0.apk`**.
    - If Android asks *"Allow installing unknown apps?"*, tap **Settings → Allow**, then go back.
-   - If **Google Play Protect** shows *"Unrecognized app"* / *"Blocked by Play Protect"* (expected for sideloaded APKs outside the Play Store), tap **More details → Install anyway**. *(v3.0.0 is a non-debuggable, v2/v3-signed Release APK with zero `INTERNET` and zero `SEND_SMS` permissions.)*
+   - If **Google Play Protect** shows *"Unrecognized app"* / *"Blocked by Play Protect"* (expected for sideloaded APKs outside the Play Store), tap **More details → Install anyway**. *(v3.1.0 is a non-debuggable, v2/v3-signed Release APK with zero `INTERNET` and zero `SEND_SMS` permissions.)*
 
 *(Developers with USB debugging can install directly via: `adb install -r android/app/build/outputs/apk/release/app-release.apk`)*
 
-### Step 2: Allow 4 Permissions (One-Time)
+### Step 2: Allow 5 Permissions (One-Time)
 Open **Live Scam-Call Shield**. In the top bar, tap:
 1. **Grant Mic** → **While using the app** (lets the app hear speakerphone calls locally).
 2. **Call State** → **Allow** (lets the app detect when a phone call connects so it can re-bind speakerphone audio cleanly).
 3. **Allow Overlay** → Switch ON **Live Scam-Call Shield** (lets the red warning banner pop up on top of a call).
 4. **Allow Alerts** → **Allow** (backup warning notification).
+5. **Accessibility Audio** → **Downloaded Apps → Live Scam-Call Shield → ON** (authorizes Android's assistive `VOICE_RECOGNITION` concurrent mic access during calls; performs **zero** screen scraping).
+   - *Android 13–15 (Xiaomi HyperOS / MIUI / Samsung):* If the Accessibility toggle is greyed out with *"Restricted setting"*, tap **App Info (Unlock)** in our app → tap **`⋮` (top right)** or bottom **Allow restricted settings** → enter your PIN → go back and switch Accessibility **ON**.
 
 ### Step 3: Verify 100% Offline Privacy
 Turn **Airplane Mode ON** on your phone. Look at the green **`0 NET PERMS`** lock badge at the top right — the app has zero internet permissions and keeps working completely offline.
@@ -257,9 +259,9 @@ cd android
 
 ## 8. Final `.apk` Deliverable & Privacy Proof
 
-- **Direct Download (Signed Release v3.0.0)**: [`LiveScamCallShield-v3.0.0.apk`](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.0.0.apk) (`198 MB` / `207,657,399` bytes, APK Signature v2 + v3, `debuggable=false`)
+- **Direct Download (Signed Release v3.1.0)**: [`LiveScamCallShield-v3.1.0.apk`](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v3.1.0.apk) (`198 MB` / `207,675,324` bytes, APK Signature v2 + v3, `debuggable=false`)
 - **Local Build Output Path**: `android/app/build/outputs/apk/release/app-release.apk`
-- **APK SHA-256**: `1e02570c58a74c284489be79699efc4349be104280984444003c9933f4b44549`
+- **APK SHA-256**: `e7c226220b8e5fb0fb885013c0c6e9c86f8ad9fd322ca0276f4b307e33b34bcd`
 - **Verified `aapt2 dump permissions` Output**:
   - `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `READ_PHONE_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`
   - **`android.permission.INTERNET`: NOT PRESENT**

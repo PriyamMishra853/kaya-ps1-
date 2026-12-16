@@ -131,6 +131,7 @@ class ShieldOrchestrator(private val appContext: Context) {
         }
 
         val callActive = audioRouter.isInCallMode()
+        val hasAccessibilityAudio = ScamShieldAccessibilityService.isEnabledInSystem(appContext)
 
         _uiState.update {
             it.copy(
@@ -138,6 +139,7 @@ class ShieldOrchestrator(private val appContext: Context) {
                 hasOverlayPermission = hasOverlay,
                 hasNotificationPermission = hasNotif,
                 hasPhonePermission = hasPhone,
+                hasAccessibilityAudioPermission = hasAccessibilityAudio,
                 hasSmsPermission = true,
                 isTelephonyCallActive = callActive,
                 audioModeLabel = audioRouter.audioModeLabel(),
@@ -299,7 +301,8 @@ class ShieldOrchestrator(private val appContext: Context) {
                 enableSpeakerphone = true,
                 enableAec = false, // Never echo-cancel speakerphone caller downlink voice
                 enableNs = false,
-                sourcePreference = _uiState.value.selectedMicSource
+                sourcePreference = _uiState.value.selectedMicSource,
+                preferVoiceRecognitionFirst = ScamShieldAccessibilityService.isEnabledInSystem(appContext)
             )
             activeSource = micSource
 

@@ -114,6 +114,16 @@ class MainActivity : ComponentActivity() {
                         onRequestPhonePermission = {
                             phoneLauncher.launch(Manifest.permission.READ_PHONE_STATE)
                         },
+                        onOpenAccessibilitySettings = {
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        },
+                        onOpenAppInfoSettings = {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                        },
                         onRequestSmsPermission = {
                             // Guardian Mode launches pre-filled cellular SMS safely without SEND_SMS permission
                         },
