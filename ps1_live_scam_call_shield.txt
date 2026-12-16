@@ -1,0 +1,31 @@
+PS1: Live scam-call shield
+
+Background
+Phone scams are one of the fastest-growing kinds of fraud in India. A caller pretends to be
+from a bank, a courier company , a telecom provider or the police. They create panic ("your
+account will be blocked" , "a parcel in your name has drugs") and push the victim to share
+an OTP , install a screen-sharing app, or send money over UPI.
+Blocking known spam numbers doesn't work well, because scammers switch to new
+numbers every day . By the time a number is reported, the damage is done. The only
+moment to stop the scam is during the call itself , before the victim acts.
+This is hard because calls are noisy , people switch between Hindi and English mid-
+sentence, and the system must react in seconds. It must also be private: nobody wants
+their phone calls uploaded to a server .
+
+Goal
+Build an assistant that runs on the phone, listens to a live call, and warns the user the
+moment the conversation starts to look like a scam, early enough that they stop before
+sharing anything.
+
+Your solution must
+- Turn live call audio into text on the device, handling mixed Hindi and English
+- Detect scam signs such as false urgency , requests for an OTP , PIN or screen sharing,
+threats, and claims of being from a bank or the police
+- Show a clear warning within 3 seconds of those signs appearing
+- Explain in one line why it raised the warning
+- Keep all call audio and text on the phone; nothing is sent to the cloud
+
+What to show in your demo
+- A live or recorded scam-style call where the warning appears at the right moment
+- A normal call (for example, a real bank reminder or a friend) where no warning appears
+- How fast the warning appears, measured from when the scam sign was spoken

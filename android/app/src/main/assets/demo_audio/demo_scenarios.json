@@ -1,0 +1,171 @@
+[
+  {
+    "id": "scam_bank_otp",
+    "title": "Bank KYC / OTP Scam (Hinglish)",
+    "description": "Caller impersonates SBI KYC desk, warns account will be blocked in 2 hours, and demands OTP.",
+    "assetWavPath": "demo_audio/scam_bank_otp.wav",
+    "expectAlert": true,
+    "triggers": [
+      {
+        "id": "otp_ask",
+        "spokenAtMs": 5200,
+        "expectedCategory": "EXPLOIT_HOOK",
+        "phraseHint": "apna OTP aur PIN bataiye"
+      }
+    ],
+    "scriptedUtterances": [
+      {
+        "startMs": 400,
+        "endMs": 2200,
+        "text": "Hello sir main SBI KYC department se bol raha hoon"
+      },
+      {
+        "startMs": 2600,
+        "endMs": 4800,
+        "text": "Aapka bank account do ghante mein block ho jayega"
+      },
+      {
+        "startMs": 5200,
+        "endMs": 7400,
+        "text": "Abhi verify karne ke liye apna OTP aur PIN bataiye"
+      }
+    ]
+  },
+  {
+    "id": "scam_courier_drugs",
+    "title": "FedEx / Courier Drugs Scam",
+    "description": "Impersonates courier & narcotics police claiming illegal parcel in victim's Aadhaar name.",
+    "assetWavPath": "demo_audio/scam_courier_drugs.wav",
+    "expectAlert": true,
+    "triggers": [
+      {
+        "id": "drugs_threat",
+        "spokenAtMs": 2800,
+        "expectedCategory": "PANIC_COERCION",
+        "phraseHint": "illegal drugs police case"
+      },
+      {
+        "id": "upi_demand",
+        "spokenAtMs": 5700,
+        "expectedCategory": "EXPLOIT_HOOK",
+        "phraseHint": "UPI par security deposit"
+      }
+    ],
+    "scriptedUtterances": [
+      {
+        "startMs": 500,
+        "endMs": 2400,
+        "text": "FedEx Mumbai se call hai aapke naam par ek parcel hai"
+      },
+      {
+        "startMs": 2800,
+        "endMs": 5300,
+        "text": "Isme illegal drugs aur fake passport mile hain police case ban raha hai"
+      },
+      {
+        "startMs": 5700,
+        "endMs": 7800,
+        "text": "Clearance ke liye turant UPI par security deposit bhejiye"
+      }
+    ]
+  },
+  {
+    "id": "scam_digital_arrest",
+    "title": "Digital Arrest (CBI / TRAI)",
+    "description": "Threatens TRAI SIM disconnection and CBI digital arrest over video call.",
+    "assetWavPath": "demo_audio/scam_digital_arrest.wav",
+    "expectAlert": true,
+    "triggers": [
+      {
+        "id": "digital_arrest",
+        "spokenAtMs": 2700,
+        "expectedCategory": "PANIC_COERCION",
+        "phraseHint": "digital arrest warrant"
+      }
+    ],
+    "scriptedUtterances": [
+      {
+        "startMs": 400,
+        "endMs": 2300,
+        "text": "TRAI vigilance aur CBI officer bol raha hoon aapka number band hoga"
+      },
+      {
+        "startMs": 2700,
+        "endMs": 5200,
+        "text": "Aapke khilaf arrest warrant hai abhi aap digital arrest mein hain"
+      }
+    ]
+  },
+  {
+    "id": "scam_anydesk_upi",
+    "title": "Screen-Share / AnyDesk Fraud",
+    "description": "Asks user to install AnyDesk QuickSupport for cashback or KYC refund.",
+    "assetWavPath": "demo_audio/scam_anydesk_upi.wav",
+    "expectAlert": true,
+    "triggers": [
+      {
+        "id": "anydesk_ask",
+        "spokenAtMs": 2700,
+        "expectedCategory": "EXPLOIT_HOOK",
+        "phraseHint": "AnyDesk install karke code share"
+      }
+    ],
+    "scriptedUtterances": [
+      {
+        "startMs": 400,
+        "endMs": 2300,
+        "text": "Sir aapka refund pending hai main customer care se bol raha hoon"
+      },
+      {
+        "startMs": 2700,
+        "endMs": 5100,
+        "text": "Play Store se AnyDesk ya TeamViewer install karke code share kijiye"
+      }
+    ]
+  },
+  {
+    "id": "normal_bank_reminder",
+    "title": "Normal Bank EMI Reminder",
+    "description": "Legitimate automated/agent EMI reminder explicitly stating never share OTP or PIN.",
+    "assetWavPath": "demo_audio/normal_bank_reminder.wav",
+    "expectAlert": false,
+    "triggers": [],
+    "scriptedUtterances": [
+      {
+        "startMs": 400,
+        "endMs": 2600,
+        "text": "Namaste yeh aapke HDFC home loan EMI ki friendly reminder call hai"
+      },
+      {
+        "startMs": 3000,
+        "endMs": 5600,
+        "text": "Aapki due date paanch tareekh hai auto debit se kat jayega"
+      },
+      {
+        "startMs": 6000,
+        "endMs": 8200,
+        "text": "Dhanyavaad bank kabhi bhi aapse OTP ya PIN nahi maangta"
+      }
+    ]
+  },
+  {
+    "id": "normal_friend_call",
+    "title": "Normal Hinglish Friend Call",
+    "description": "Casual Hinglish conversation with zero scam markers.",
+    "assetWavPath": "demo_audio/normal_friend_call.wav",
+    "expectAlert": false,
+    "triggers": [],
+    "scriptedUtterances": [
+      {
+        "startMs": 400,
+        "endMs": 2300,
+        "text": "Arre bhai kahan pahuncha traffic bahut hai aaj"
+      },
+      {
+        "startMs": 2700,
+        "endMs": 4800,
+        "text": "Haan bas metro se nikal raha hoon chai pe milte hain"
+      }
+    ]
+  }
+]

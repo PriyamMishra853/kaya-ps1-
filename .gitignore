@@ -1,0 +1,28 @@
+# macOS / OS files
+.DS_Store
+*.swp
+*~
+
+# Android / Gradle build artifacts
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+*.iml
+*.hprof
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Python / tooling caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Large downloaded binary models (keep small <25MB assets or stage via script)
+*.gguf
+*.bin
