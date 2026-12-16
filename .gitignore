@@ -23,8 +23,11 @@ __pycache__/
 .venv/
 venv/
 
-# Large downloaded binary models & third-party AARs (restored deterministically via tools/fetch_models.sh)
+# Large downloaded/intermediate model binaries & training splits
 *.gguf
 *.bin
+tools/scam-model-trainer/artifacts/*_fp32.onnx
+tools/scam-model-trainer/artifacts/*.pt
+tools/scam-model-trainer/data/*.jsonl
 android/app/src/main/assets/models/whisper/
 android/thirdparty-sherpa/*.aar

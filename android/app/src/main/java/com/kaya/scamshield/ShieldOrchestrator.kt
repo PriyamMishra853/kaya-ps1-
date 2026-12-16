@@ -27,9 +27,12 @@ import com.kaya.scamshield.scam.CalibratedWeightsTier2Scorer
 import com.kaya.scamshield.scam.HybridScamDetector
 import com.kaya.scamshield.scam.OnnxTier2Scorer
 import com.kaya.scamshield.scam.RiskLevel
+import com.kaya.scamshield.scam.ScamModelConfig
 import com.kaya.scamshield.scam.ScamOntologyLoader
 import com.kaya.scamshield.scam.TacticStage
 import com.kaya.scamshield.scam.Tier2IntentScorer
+import com.kaya.scamshield.scam.TransformerOnnxTier2Scorer
+import com.kaya.scamshield.scam.WordPieceTokenizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -439,17 +442,37 @@ class ShieldOrchestrator(private val appContext: Context) {
         val ontology = appContext.assets.open("rules/scam_ontology_v1.json").use {
             ScamOntologyLoader.load(it)
         }
-        val scorer: Tier2IntentScorer = try {
-            val onnxBytes = appContext.assets.open("models/scam_intent_v1.onnx").use { it.readBytes() }
-            OnnxTier2Scorer(onnxBytes) { SystemClock.elapsedRealtimeNanos() }
+        val modelConfig = try {
+            appContext.assets.open("models/scam_model_config.json").use {
+                ScamModelConfig.fromJsonStream(it)
+            }
         } catch (_: Throwable) {
-            appContext.assets.open("rules/scam_intent_weights_v1.json").use {
-                CalibratedWeightsTier2Scorer.fromJsonStream(it)
+            ScamModelConfig()
+        }
+        val scorer: Tier2IntentScorer = try {
+            val onnxBytes = appContext.assets.open("models/scam_classifier_int8.onnx").use { it.readBytes() }
+            val tokenizer = appContext.assets.open("models/scam_vocab.json").use {
+                WordPieceTokenizer.fromJsonStream(it)
+            }
+            TransformerOnnxTier2Scorer(
+                modelBytes = onnxBytes,
+                tokenizer = tokenizer,
+                archetypes = modelConfig.archetypes
+            ) { SystemClock.elapsedRealtimeNanos() }
+        } catch (_: Throwable) {
+            try {
+                val legacyBytes = appContext.assets.open("models/scam_intent_v1.onnx").use { it.readBytes() }
+                OnnxTier2Scorer(legacyBytes) { SystemClock.elapsedRealtimeNanos() }
+            } catch (_: Throwable) {
+                appContext.assets.open("rules/scam_intent_weights_v1.json").use {
+                    CalibratedWeightsTier2Scorer.fromJsonStream(it)
+                }
             }
         }
         return HybridScamDetector(
             ontology = ontology,
             tier2Scorer = scorer,
+            modelConfig = modelConfig,
             nanoClock = { SystemClock.elapsedRealtimeNanos() }
         ).also { activeDetector = it }
     }

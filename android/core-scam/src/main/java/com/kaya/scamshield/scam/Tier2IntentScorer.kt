@@ -5,16 +5,107 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.io.InputStream
 import java.nio.FloatBuffer
+import java.nio.LongBuffer
 import kotlin.math.exp
 
 interface Tier2IntentScorer {
     val backendName: String
     fun score(canonicalText: String): Tier2IntentScores
+    fun scoreWithContext(latestTurn: String, contextWindowText: String): Tier2IntentScores =
+        score(if (contextWindowText.isBlank()) latestTurn else "$latestTurn $contextWindowText")
     fun release()
 }
 
 /**
- * Android runtime Tier 2 ONNX classifier executing assets/models/scam_intent_v1.onnx (< 5 ms).
+ * Upgraded Android Tier 2 INT8 Transformer ONNX classifier executing
+ * assets/models/scam_classifier_int8.onnx (~12.9 MB) with multi-head outputs:
+ *  - p_scam: calibrated binary scam probability
+ *  - stage_probs: [S1_IMPERSONATION, S2_PANIC_COERCION, S3_EXPLOIT_HOOK]
+ *  - scam_archetype_probs: 8 Indian fraud archetypes for one-line explainability
+ */
+class TransformerOnnxTier2Scorer(
+    modelBytes: ByteArray,
+    private val tokenizer: WordPieceTokenizer,
+    private val archetypes: List<String> = ScamModelConfig.DEFAULT_ARCHETYPES,
+    private val nanoClock: () -> Long = { System.nanoTime() }
+) : Tier2IntentScorer {
+
+    override val backendName: String = "OnnxTransformerInt8V2"
+
+    private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
+    private val session: OrtSession
+
+    init {
+        val opts = OrtSession.SessionOptions().apply {
+            setIntraOpNumThreads(1)
+            setInterOpNumThreads(1)
+            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        }
+        session = env.createSession(modelBytes, opts)
+    }
+
+    override fun score(canonicalText: String): Tier2IntentScores =
+        scoreWithContext(latestTurn = canonicalText, contextWindowText = "")
+
+    @Synchronized
+    override fun scoreWithContext(latestTurn: String, contextWindowText: String): Tier2IntentScores {
+        val tStart = nanoClock()
+        val (ids, mask) = tokenizer.encodePair(latestTurn, contextWindowText)
+        val seqLen = ids.size.toLong()
+
+        var idsTensor: OnnxTensor? = null
+        var maskTensor: OnnxTensor? = null
+        var result: OrtSession.Result? = null
+
+        return try {
+            idsTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1L, seqLen))
+            maskTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(mask), longArrayOf(1L, seqLen))
+            result = session.run(mapOf("input_ids" to idsTensor, "attention_mask" to maskTensor))
+
+            @Suppress("UNCHECKED_CAST")
+            val pScam = ((result.get(0).value as Array<FloatArray>)[0][0]).coerceIn(0f, 1f)
+            @Suppress("UNCHECKED_CAST")
+            val stageProbs = (result.get(1).value as Array<FloatArray>)[0]
+            @Suppress("UNCHECKED_CAST")
+            val archProbs = (result.get(2).value as Array<FloatArray>)[0]
+
+            var bestArchIdx = 0
+            var bestArchProb = -1f
+            for (i in archProbs.indices) {
+                if (archProbs[i] > bestArchProb) {
+                    bestArchProb = archProbs[i]
+                    bestArchIdx = i
+                }
+            }
+            val topArchetype = archetypes.getOrNull(bestArchIdx)
+            val latencyMs = ((nanoClock() - tStart) / 1_000_000L).coerceAtLeast(0L)
+
+            Tier2IntentScores(
+                impersonation = stageProbs.getOrElse(0) { 0f }.coerceIn(0f, 1f),
+                panicCoercion = stageProbs.getOrElse(1) { 0f }.coerceIn(0f, 1f),
+                exploitHook = stageProbs.getOrElse(2) { 0f }.coerceIn(0f, 1f),
+                benignAdvisory = (1f - pScam).coerceIn(0f, 1f),
+                latencyMs = latencyMs,
+                pScam = pScam,
+                topArchetype = topArchetype,
+                topArchetypeProb = bestArchProb.coerceIn(0f, 1f),
+                hasTransformerOutputs = true
+            )
+        } finally {
+            result?.close()
+            idsTensor?.close()
+            maskTensor?.close()
+        }
+    }
+
+    @Synchronized
+    override fun release() {
+        session.close()
+    }
+}
+
+/**
+ * Legacy Tier 2 ONNX classifier executing assets/models/scam_intent_v1.onnx (< 5 ms).
  */
 class OnnxTier2Scorer(
     modelBytes: ByteArray,

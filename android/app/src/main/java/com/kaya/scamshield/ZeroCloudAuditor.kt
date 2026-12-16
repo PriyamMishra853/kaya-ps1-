@@ -12,7 +12,9 @@ object ZeroCloudAuditor {
 
     private val EXPECTED_ASSETS = listOf(
         "models/silero_vad.onnx",
-        "models/scam_intent_v1.onnx",
+        "models/scam_classifier_int8.onnx",
+        "models/scam_vocab.json",
+        "models/scam_model_config.json",
         "rules/scam_ontology_v1.json",
         "models/whisper/tiny-encoder.int8.onnx"
     )

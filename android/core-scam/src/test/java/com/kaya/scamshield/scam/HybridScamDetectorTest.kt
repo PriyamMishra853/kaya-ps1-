@@ -128,4 +128,59 @@ class HybridScamDetectorTest {
         assertEquals(RiskLevel.HIGH_RISK, verdict.riskLevel)
         assertTrue(verdict.oneLineReason.contains("digital-arrest", ignoreCase = true))
     }
+
+    @Test
+    fun `TC8 Transformer multi-head mode flags semantic paraphrase and vetoes negated cyber advisory`() = runTest {
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(
+            requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json"))
+        )
+        val cfg = ScamModelConfig.fromJsonStream(
+            requireNotNull(cl.getResourceAsStream("models/scam_model_config.json"))
+        )
+        val mockTransformerScorer = object : Tier2IntentScorer {
+            override val backendName = "MockTransformer"
+            override fun score(canonicalText: String) = scoreWithContext(canonicalText, "")
+            override fun scoreWithContext(latestTurn: String, contextWindowText: String): Tier2IntentScores {
+                return Tier2IntentScores(
+                    impersonation = 0.85f,
+                    panicCoercion = 0.88f,
+                    exploitHook = 0.90f,
+                    benignAdvisory = 0.05f,
+                    latencyMs = 12L,
+                    pScam = 0.94f,
+                    topArchetype = "Digital_Arrest_Police",
+                    topArchetypeProb = 0.91f,
+                    hasTransformerOutputs = true
+                )
+            }
+            override fun release() = Unit
+        }
+        val txDetector = HybridScamDetector(ontology = ontology, tier2Scorer = mockTransformerScorer, modelConfig = cfg)
+
+        // 1. Cyber advisory with defensive negation stays SAFE even if neural net spikes
+        val negVerdict = txDetector.evaluate(
+            canonicalText = HinglishNormalizer.normalize("CBI kabhi bhi video call par digital arrest nahi karti aur OTP mat dijiye"),
+            rawText = "CBI kabhi bhi video call par digital arrest nahi karti aur OTP mat dijiye",
+            acousticStressScore = 0.4f,
+            timestampMs = 500L
+        )
+        assertEquals(RiskLevel.SAFE, negVerdict.riskLevel)
+
+        txDetector.resetSession()
+
+        // 2. Semantic paraphrase without Tier-1 exact keywords still produces HIGH_RISK + archetype 1-liner
+        val scamVerdict = txDetector.evaluate(
+            canonicalText = "aapke naam par legal summons nikla hai abhi video meeting join kijiye",
+            rawText = "aapke naam par legal summons nikla hai abhi video meeting join kijiye",
+            acousticStressScore = 0.65f,
+            timestampMs = 1_500L
+        )
+        assertEquals(RiskLevel.HIGH_RISK, scamVerdict.riskLevel)
+        assertTrue(
+            "Unexpected reason='${scamVerdict.oneLineReason}' triggers=${scamVerdict.matchedTriggers}",
+            scamVerdict.oneLineReason.contains("digital arrest", ignoreCase = true)
+        )
+        assertTrue(scamVerdict.oneLineReason.length <= 115)
+    }
 }

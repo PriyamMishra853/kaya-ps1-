@@ -43,7 +43,11 @@
     { "phrase": "stay on call", "weight": 0.70, "label": "isolation coercion" },
     { "phrase": "kisi ko mat batana", "weight": 0.85, "label": "secrecy coercion" },
     { "phrase": "do ghante mein", "weight": 0.65, "label": "artificial deadline" },
-    { "phrase": "turant", "weight": 0.55, "label": "urgent pressure" }
+    { "phrase": "turant", "weight": 0.55, "label": "urgent pressure" },
+    { "phrase": "giraftari", "weight": 0.88, "label": "arrest threat" },
+    { "phrase": "fir darj", "weight": 0.85, "label": "FIR threat" },
+    { "phrase": "kisi ko batana mana", "weight": 0.88, "label": "isolation coercion" },
+    { "phrase": "phone mat rakhna", "weight": 0.82, "label": "isolation coercion" }
   ],
   "exploit_hook": [
     { "phrase": "otp", "weight": 0.88, "label": "OTP request" },
@@ -65,7 +69,10 @@
     { "phrase": "upi transfer", "weight": 0.82, "label": "UPI transfer demand" },
     { "phrase": "collect request", "weight": 0.85, "label": "UPI collect approval" },
     { "phrase": "apk download", "weight": 0.88, "label": "malicious APK install" },
-    { "phrase": "kyc update", "weight": 0.65, "label": "unsolicited KYC action" }
+    { "phrase": "kyc update", "weight": 0.65, "label": "unsolicited KYC action" },
+    { "phrase": "registration fee", "weight": 0.88, "label": "upfront registration fee demand" },
+    { "phrase": "processing tax", "weight": 0.86, "label": "fake prize processing tax" },
+    { "phrase": "fine bhariye", "weight": 0.86, "label": "coerced fine demand" }
   ],
   "benign_advisory": [
     { "phrase": "never share otp", "weight": 0.85, "label": "anti-fraud advisory" },

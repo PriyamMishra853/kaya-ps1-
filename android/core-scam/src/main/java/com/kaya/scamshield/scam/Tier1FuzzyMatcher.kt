@@ -8,19 +8,27 @@ class Tier1FuzzyMatcher(
     private val nanoClock: () -> Long = { System.nanoTime() }
 ) {
     private val defensiveOtpGuards = listOf(
-        Regex("""\b(?:never|do\s+not|dont|don\s+t|mat|nahi|na)\b.{0,24}\b(?:share|bata|batana|bataiye|maang|maangta|dijiye|dena)\b.{0,18}\b(?:otp|pin|cvv)\b"""),
-        Regex("""\b(?:otp|pin|cvv)\b.{0,24}\b(?:nahi\s+maangta|nahi\s+maangti|never\s+ask|do\s+not\s+share|mat\s+batana|mat\s+dena)\b""")
+        Regex("""\b(?:never|do\s+not|dont|don\s+t|mat|nahi|na|bilkul)\b.{0,38}\b(?:share|bata|batana|bataiye|maang|maangta|dijiye|diya|dena|deni|install|transfer|pay)\b.{0,34}\b(?:otp|pin|cvv|anydesk|teamviewer|quicksupport|password|paisa|paise|money|code)\b"""),
+        Regex("""\b(?:otp|pin|cvv|password|anydesk|teamviewer|quicksupport|code|paisa|transfer)\b.{0,38}\b(?:nahi\s+maangta|nahi\s+maangti|nahi\s+kehta|never\s+ask|do\s+not\s+share|mat\s+batana|mat\s+dena|mat\s+dijiye|na\s+karein|transfer\s+na\s+karein|kabhi\s+nahi)\b"""),
+        Regex("""\b(?:cbi|ncb|police|bank|officer)\b.{0,32}\b(?:kabhi\s+bhi|kabhi|never|nahi)\b.{0,28}\b(?:digital\s+arrest|paisa|money|video\s+call|otp|pin)\b"""),
+        Regex("""\bkisi\s+(?:extra\s+)?(?:action|verification|payment)\s+ki\s+zaroorat\s+nahi\b"""),
+        Regex("""\b(?:1930|sanchar\s+saathi)\b.{0,28}\breport\s+karein\b"""),
+        Regex("""\bpaisa\s+transfer\s+na\s+karein\b""")
     )
 
     private val doorstepDeliveryGuard = Regex(
-        """\b(?:amazon|flipkart|swiggy|zomato|delivery)\b.{0,25}\b(?:order|gate|door|bhaiya)\b"""
+        """\b(?:amazon|flipkart|swiggy|zomato|bluedart|delivery|rider|courier)\b.{0,44}\b(?:gate|door|bhaiya|par\s+hai|par\s+khada|guard|delivery\s+partner|delivery\s+boy|niche\s+aaiye)\b"""
+    )
+
+    private val deliveryScamOverride = Regex(
+        """\b(?:stuck|incomplete\s+payment|pay\s+rs|account\s+suspension|customs\s+duty|drugs|seized|narcotics)\b"""
     )
 
     fun match(canonicalText: String): Tier1Result {
         val tStart = nanoClock()
         val text = canonicalText.trim().lowercase()
         if (text.isEmpty()) {
-            return Tier1Result(0f, 0f, 0f, 0f, emptyList(), 0L)
+            return Tier1Result(0f, 0f, 0f, 0f, emptyList(), 0L, isNegated = false)
         }
 
         val tokens = text.split(WHITESPACE).filter { it.isNotEmpty() }
@@ -28,13 +36,13 @@ class Tier1FuzzyMatcher(
         val matched = mutableListOf<MatchedTrigger>()
 
         val isDefensiveOtpAdvisory = defensiveOtpGuards.any { it.containsMatchIn(text) }
-        val isDoorstepDelivery = doorstepDeliveryGuard.containsMatchIn(text)
+        val isDoorstepDelivery = doorstepDeliveryGuard.containsMatchIn(text) && !deliveryScamOverride.containsMatchIn(text)
 
         val benignScore = matchCategory("BENIGN_ADVISORY", text, tokens, bigrams, ontology.benignAdvisory, matched)
             .let { base -> if (isDefensiveOtpAdvisory) maxOf(base, 0.88f) else base }
 
-        val impScore = matchCategory("IMPERSONATION", text, tokens, bigrams, ontology.impersonation, matched)
-        val panicScore = matchCategory("PANIC_COERCION", text, tokens, bigrams, ontology.panicCoercion, matched)
+        val impScore = if (isDefensiveOtpAdvisory) 0f else matchCategory("IMPERSONATION", text, tokens, bigrams, ontology.impersonation, matched)
+        val panicScore = if (isDefensiveOtpAdvisory) 0f else matchCategory("PANIC_COERCION", text, tokens, bigrams, ontology.panicCoercion, matched)
 
         var exploitScore = if (isDefensiveOtpAdvisory || (isDoorstepDelivery && panicScore < 0.3f)) {
             0f
@@ -54,7 +62,8 @@ class Tier1FuzzyMatcher(
             exploitScore = exploitScore,
             benignScore = benignScore,
             matchedTriggers = matched,
-            latencyMs = latencyMs
+            latencyMs = latencyMs,
+            isNegated = isDefensiveOtpAdvisory || (isDoorstepDelivery && panicScore < 0.3f)
         )
     }
 

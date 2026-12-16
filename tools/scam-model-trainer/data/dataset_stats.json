@@ -1,0 +1,22 @@
+{
+  "raw_counts": {
+    "ds1_dedup": 30,
+    "ds2_dedup": 3140,
+    "ds3_spoken": 256,
+    "total_unique": 3426
+  },
+  "splits": {
+    "train_clean": 2457,
+    "train_augmented": 4646,
+    "val": 448,
+    "test": 521,
+    "test_asr_noisy": 521
+  },
+  "test_breakdown": {
+    "scam": 286,
+    "legit": 235,
+    "non_synthetic": 153,
+    "spoken_ds3": 95,
+    "hard_negatives": 121
+  }
+}

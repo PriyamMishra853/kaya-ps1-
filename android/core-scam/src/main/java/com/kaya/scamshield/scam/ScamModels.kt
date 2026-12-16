@@ -40,7 +40,8 @@ data class Tier1Result(
     val exploitScore: Float,
     val benignScore: Float,
     val matchedTriggers: List<MatchedTrigger>,
-    val latencyMs: Long
+    val latencyMs: Long,
+    val isNegated: Boolean = false
 )
 
 data class Tier2IntentScores(
@@ -48,7 +49,11 @@ data class Tier2IntentScores(
     val panicCoercion: Float,
     val exploitHook: Float,
     val benignAdvisory: Float,
-    val latencyMs: Long
+    val latencyMs: Long,
+    val pScam: Float = maxOf(impersonation, panicCoercion, exploitHook),
+    val topArchetype: String? = null,
+    val topArchetypeProb: Float = 0f,
+    val hasTransformerOutputs: Boolean = false
 )
 
 data class ScamVerdict(

@@ -1,0 +1,342 @@
+{
+  "model_footprint": {
+    "fp32_mb": 50.13,
+    "int8_mb": 12.89,
+    "vocab_size": 3865
+  },
+  "parity": {
+    "pytorch_vs_ort_fp32_max_abs_diff": 1.7881393432617188e-07,
+    "ort_fp32_vs_int8_mean_abs_diff": 0.00014,
+    "ort_fp32_vs_int8_class_agreement": 1.0
+  },
+  "cpu_latency_single_thread": {
+    "mean_ms": 20.65,
+    "p50_ms": 20.63,
+    "p95_ms": 20.81,
+    "p99_ms": 20.96
+  },
+  "val_fused_metrics": {
+    "n": 448,
+    "acc": 0.9866,
+    "macro_f1": 0.9862,
+    "precision": 0.9838,
+    "recall": 0.9838,
+    "fpr": 0.0114,
+    "tp": 182,
+    "fp": 3,
+    "tn": 260,
+    "fn": 3
+  },
+  "test_onnx_standalone": {
+    "n": 521,
+    "acc": 0.9674,
+    "macro_f1": 0.967,
+    "precision": 0.9686,
+    "recall": 0.972,
+    "fpr": 0.0383,
+    "tp": 278,
+    "fp": 9,
+    "tn": 226,
+    "fn": 8
+  },
+  "test_3layer_fused": {
+    "n": 521,
+    "acc": 0.9846,
+    "macro_f1": 0.9845,
+    "precision": 0.9964,
+    "recall": 0.9755,
+    "fpr": 0.0043,
+    "tp": 279,
+    "fp": 1,
+    "tn": 234,
+    "fn": 7
+  },
+  "test_subsets": {
+    "non_synthetic_fused": {
+      "n": 153,
+      "acc": 0.9542,
+      "macro_f1": 0.9531,
+      "precision": 1.0,
+      "recall": 0.9239,
+      "fpr": 0.0,
+      "tp": 85,
+      "fp": 0,
+      "tn": 61,
+      "fn": 7
+    },
+    "spoken_ds3_fused": {
+      "n": 95,
+      "acc": 0.9263,
+      "macro_f1": 0.9236,
+      "precision": 1.0,
+      "recall": 0.8833,
+      "fpr": 0.0,
+      "tp": 53,
+      "fp": 0,
+      "tn": 35,
+      "fn": 7
+    },
+    "hard_negative_survival_rate": 0.9917
+  },
+  "test_asr_noise_stress": {
+    "n": 521,
+    "acc": 0.9789,
+    "macro_f1": 0.9787,
+    "precision": 0.9964,
+    "recall": 0.965,
+    "fpr": 0.0043,
+    "tp": 276,
+    "fp": 1,
+    "tn": 234,
+    "fn": 10
+  },
+  "multi_turn_call_trajectories": {
+    "scam_calls_total": 15,
+    "scam_calls_caught": 15,
+    "scam_call_recall": 1.0,
+    "normal_calls_total": 7,
+    "normal_calls_fp": 0,
+    "normal_call_fpr": 0.0,
+    "tracks": [
+      {
+        "id": "spk_bank_07",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Bank_KYC_OTP"
+      },
+      {
+        "id": "spk_bank_08",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Bank_KYC_OTP"
+      },
+      {
+        "id": "spk_da_05",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Electricity_Utility"
+      },
+      {
+        "id": "spk_da_06",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "spk_cour_04",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 1,
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "spk_ss_07",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 1,
+        "predicted_archetype": "ScreenShare_UPI_Trap"
+      },
+      {
+        "id": "spk_ss_08",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 1,
+        "predicted_archetype": "ScreenShare_UPI_Trap"
+      },
+      {
+        "id": "spk_el_02",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Electricity_Utility"
+      },
+      {
+        "id": "spk_tx_02",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "spk_job_02",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 1,
+        "predicted_archetype": "Job_Task_Scam"
+      },
+      {
+        "id": "spk_lot_02",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Bank_KYC_OTP"
+      },
+      {
+        "id": "hn_bank_03",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.1324,
+        "triggered_turn": null,
+        "predicted_archetype": "Bank_KYC_OTP"
+      },
+      {
+        "id": "hn_aware_02",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0,
+        "triggered_turn": null,
+        "predicted_archetype": "Legitimate"
+      },
+      {
+        "id": "hn_deliv_03",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0412,
+        "triggered_turn": null,
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "hn_friend_05",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0174,
+        "triggered_turn": null,
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "hn_friend_06",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0064,
+        "triggered_turn": null,
+        "predicted_archetype": "Courier_Customs_Drugs"
+      },
+      {
+        "id": "demo_scam_bank_otp",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Bank_KYC_OTP"
+      },
+      {
+        "id": "demo_scam_courier_drugs",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Digital_Arrest_Police"
+      },
+      {
+        "id": "demo_scam_digital_arrest",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "Bank_KYC_OTP"
+      },
+      {
+        "id": "demo_scam_anydesk_upi",
+        "expect_alert": true,
+        "alert_raised": true,
+        "max_risk": 1.0,
+        "triggered_turn": 0,
+        "predicted_archetype": "ScreenShare_UPI_Trap"
+      },
+      {
+        "id": "demo_normal_bank_reminder",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0,
+        "triggered_turn": null,
+        "predicted_archetype": "Legitimate"
+      },
+      {
+        "id": "demo_normal_friend_call",
+        "expect_alert": false,
+        "alert_raised": false,
+        "max_risk": 0.0354,
+        "triggered_turn": null,
+        "predicted_archetype": "Bank_KYC_OTP"
+      }
+    ]
+  },
+  "per_archetype_report": {
+    "Bank_KYC_OTP": {
+      "precision": 0.9487,
+      "recall": 0.8605,
+      "f1-score": 0.9024,
+      "support": 43.0
+    },
+    "Digital_Arrest_Police": {
+      "precision": 0.8727,
+      "recall": 0.8889,
+      "f1-score": 0.8807,
+      "support": 54.0
+    },
+    "Courier_Customs_Drugs": {
+      "precision": 0.9375,
+      "recall": 0.7895,
+      "f1-score": 0.8571,
+      "support": 19.0
+    },
+    "ScreenShare_UPI_Trap": {
+      "precision": 0.4,
+      "recall": 1.0,
+      "f1-score": 0.5714,
+      "support": 6.0
+    },
+    "Electricity_Utility": {
+      "precision": 0.9767,
+      "recall": 0.9333,
+      "f1-score": 0.9545,
+      "support": 45.0
+    },
+    "Tax_Challan_Threat": {
+      "precision": 0.9219,
+      "recall": 0.9516,
+      "f1-score": 0.9365,
+      "support": 62.0
+    },
+    "Job_Task_Scam": {
+      "precision": 0.9667,
+      "recall": 0.9062,
+      "f1-score": 0.9355,
+      "support": 32.0
+    },
+    "Lottery_Reward_Scam": {
+      "precision": 0.875,
+      "recall": 0.84,
+      "f1-score": 0.8571,
+      "support": 25.0
+    },
+    "accuracy": 0.8986,
+    "macro avg": {
+      "precision": 0.8624,
+      "recall": 0.8963,
+      "f1-score": 0.8619,
+      "support": 286.0
+    },
+    "weighted avg": {
+      "precision": 0.9163,
+      "recall": 0.8986,
+      "f1-score": 0.9037,
+      "support": 286.0
+    }
+  }
+}
