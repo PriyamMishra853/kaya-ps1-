@@ -75,7 +75,7 @@ class HinglishNormalizerTest {
 
     @Test
     fun `strips Whisper silence hallucination fillers cleanly`() {
-        listOf("Thank you.", "Thanks for watching", "[BLANK_AUDIO] you", "...", "okay.").forEach { artifact ->
+        listOf("Thank you.", "Thanks for watching", "[BLANK_AUDIO] you", "*sad music*", "(applause)", "...", "okay.").forEach { artifact ->
             assertEquals("Artifact '$artifact' should strip cleanly", "", HinglishNormalizer.stripAsrArtifacts(artifact))
         }
     }

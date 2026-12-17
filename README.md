@@ -7,15 +7,15 @@ Detects Indian Hinglish fraud calls in **< 3 seconds**, explains *why* in **one 
 
 <br/>
 
-[![Download Android APK v4.1.0](https://img.shields.io/badge/Download_Android_APK-v4.1.0_Release_156MB-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk) [![Open GitHub Releases](https://img.shields.io/badge/GitHub_Releases-v4.1.0-1D4ED8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.1.0)
+[![Download Android APK v4.2.0](https://img.shields.io/badge/Download_Android_APK-v4.2.0_Release_156MB-10B981?style=for-the-badge&logo=android&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.2.0/LiveScamCallShield-v4.2.0.apk) [![Open GitHub Releases](https://img.shields.io/badge/GitHub_Releases-v4.2.0-1D4ED8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.2.0)
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B_API_26%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#8-final-apk-deliverable--privacy-proof)
 [![Zero Cloud](https://img.shields.io/badge/Privacy-0_Internet_Permissions-059669?style=flat-square&logo=lock&logoColor=white)](#8-final-apk-deliverable--privacy-proof)
 [![Transformer ONNX](https://img.shields.io/badge/Transformer-6L_384d_INT8_12.94MB-6366F1?style=flat-square)](#on-device-transformer-architecture-pipeline-3)
 [![Latency SLA](https://img.shields.io/badge/Alert_Latency-%3C_3000ms_SLA-2563EB?style=flat-square)](#4-system-architecture--core-pipelines)
-[![Tests](https://img.shields.io/badge/Tests-44%2F44_Passing-10B981?style=flat-square)](#7-developer-setup-build--test-verification)
+[![Tests](https://img.shields.io/badge/Tests-45%2F45_Passing-10B981?style=flat-square)](#7-developer-setup-build--test-verification)
 
-**[Direct `.apk` Download (`LiveScamCallShield-v4.1.0.apk` · 156 MB Release Build)](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk)** · **[Release Page (`v4.1.0`)](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.1.0)** · **[Latest Release Link](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v4.1.0.apk)**
+**[Direct `.apk` Download (`LiveScamCallShield-v4.2.0.apk` · 156 MB Release Build)](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.2.0/LiveScamCallShield-v4.2.0.apk)** · **[Release Page (`v4.2.0`)](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.2.0)** · **[Latest Release Link](https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v4.2.0.apk)**
 
 </div>
 
@@ -188,12 +188,12 @@ kaya-ps1-/
 No coding, account, or internet connection is needed to try the app on any **Android 8.0+ phone**.
 
 ### Step 1: Download & Install on Your Phone (Play Protect & Browser Guide)
-1. Open this GitHub page on your Android phone and tap **[Download Android APK v4.1.0](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk)** (or open [GitHub Releases](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.1.0) and tap **`LiveScamCallShield-v4.1.0.apk`**).
+1. Open this GitHub page on your Android phone and tap **[Download Android APK v4.2.0](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.2.0/LiveScamCallShield-v4.2.0.apk)** (or open [GitHub Releases](https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.2.0) and tap **`LiveScamCallShield-v4.2.0.apk`**).
 2. **Important if updating**: If an older test/debug version of **Live Scam-Call Shield** is already installed on your phone, uninstall the old app first so Android does not show *"package appears to be invalid"* or a signature conflict.
 3. If Chrome says *"File might be harmful"*, tap **Download anyway** (standard Chrome prompt for any `.apk` downloaded outside Google Play).
-4. Open **Files** → **Downloads** → tap **`LiveScamCallShield-v4.1.0.apk`**.
+4. Open **Files** → **Downloads** → tap **`LiveScamCallShield-v4.2.0.apk`**.
    - If Android asks *"Allow installing unknown apps?"*, tap **Settings → Allow**, then go back.
-   - If **Google Play Protect** shows *"Unrecognized app"* (standard for sideloaded APKs outside the Play Store), tap **More details → Install anyway**. *(v4.1.0 uses pure APK Signature Scheme v2+v3 with compressed native libraries and omits `BIND_ACCESSIBILITY_SERVICE`, `SEND_SMS`, `READ_SMS`, and `INTERNET` so Play Protect does not hard-block sideloading.)*
+   - If **Google Play Protect** shows *"Unrecognized app"* (standard for sideloaded APKs outside the Play Store), tap **More details → Install anyway**. *(v4.2.0 uses pure APK Signature Scheme v2+v3 with compressed native libraries and omits `BIND_ACCESSIBILITY_SERVICE`, `SEND_SMS`, `READ_SMS`, and `INTERNET` so Play Protect does not hard-block sideloading.)*
 
 *(Developers with USB debugging can install directly via: `adb install -r android/app/build/outputs/apk/release/app-release.apk`)*
 
@@ -241,12 +241,12 @@ cd android
 ./gradlew testDebugUnitTest :app:assembleRelease
 ```
 
-### Verified Test Matrix (`44 / 44` Passing, `0` Failures, `0` Skipped)
+### Verified Test Matrix (`45 / 45` Passing, `0` Failures, `0` Skipped)
 | Module | Test Suite | Result | Verified Coverage |
 | :--- | :--- | :---: | :--- |
 | `:core-audio` | `PcmRingBufferTest`, `WavParserAndDeterministicSourceTest`, `VadSegmenterAndStressTest`, `PcmResamplerTest` | **9 / 9** | Circular buffer wrap & wipe, WAV parsing, 48kHz stereo → 16kHz mono resampling, trigger markers, dead-mic/static noise gate, acoustic stress & pitch bands |
-| `:core-asr` | `HinglishNormalizerTest`, `TranscriptOverlapDeduperTest`, `ScriptedDemoAsrAndCoordinatorTest` | **12 / 12** | Devanagari→Roman (`Hindi`/`Auto`), phonetic drift (`oh tee pee`→`otp`, contextual `omp`→`otp`), Whisper silence hallucination stripping, race-free `unbindAndJoin`, overlap merging |
-| `:core-scam` | `HybridScamDetectorTest`, `Tier1FuzzyMatcherTest`, `WordPieceTokenizerTest` | **19 / 19** | Bank OTP, Courier Drugs, Digital Arrest, AnyDesk, contextual Utility/KYC story scams, Normal Bank EMI (`SAFE`), Friend Call (`SAFE`), Doorstep Delivery (`SAFE`), short greetings (`"hello"`), casual money (`"5000 cash"`, `"2000 bhej de"`, `"emi due"` `SAFE`), distinct titles & 1-liners |
+| `:core-asr` | `HinglishNormalizerTest`, `TranscriptOverlapDeduperTest`, `ScriptedDemoAsrAndCoordinatorTest` | **12 / 12** | Devanagari→Roman (`Hindi`/`Auto`), phonetic drift (`oh tee pee`→`otp`, contextual `omp`→`otp`), Whisper `*sad music*` & silence hallucination stripping, race-free `unbindAndJoin`, overlap merging |
+| `:core-scam` | `HybridScamDetectorTest`, `Tier1FuzzyMatcherTest`, `WordPieceTokenizerTest` | **20 / 20** | Bank OTP, Courier Drugs, Digital Arrest, AnyDesk, contextual Utility/KYC story scams, Normal Bank EMI (`SAFE`), Friend Call (`SAFE`), Doorstep Delivery (`SAFE`), short greetings (`"hello"`), casual money (`"5000 cash"`, `"2000 bhej de"`), everyday English/Hinglish speech (`"how are you I am fine"`, `"actually I am your friend"`, zero `TacticStateMachine` poisoning), distinct titles & 1-liners |
 | `:benchmark-harness` | `DemoScenarioRepositoryAndLatencyTrackerTest` | **2 / 2** | Full 8-WAV spoken-TTS pipeline (`core-audio → core-asr → core-scam → LatencyTracker`), all 5 scam tracks `< 3000 ms` SLA with distinct titles/reasons, 3 normal calls `SAFE`, multi-turn false-positive gauntlet + late scam transition |
 | `:app` | `PrivacyManifestGuardTest`, `GuardianAlertManagerTest` | **2 / 2** | Zero `INTERNET` / `ACCESS_NETWORK_STATE` / `SEND_SMS` / `BIND_ACCESSIBILITY_SERVICE`, `READ_PHONE_STATE` & `FOREGROUND_SERVICE_MICROPHONE` present, Indian `+91` validation & Guardian cooldown |
 
@@ -259,9 +259,9 @@ cd android
 
 ## 8. Final `.apk` Deliverable & Privacy Proof
 
-- **Direct Download (Signed Release v4.1.0)**: [`LiveScamCallShield-v4.1.0.apk`](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk) (`156.0 MB` / `163,608,794` bytes, `versionCode=41`, APK Signature v2 + v3, `extractNativeLibs=true`, `debuggable=false`)
+- **Direct Download (Signed Release v4.2.0)**: [`LiveScamCallShield-v4.2.0.apk`](https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.2.0/LiveScamCallShield-v4.2.0.apk) (`156.0 MB` / `163,611,322` bytes, `versionCode=42`, APK Signature v2 + v3, `extractNativeLibs=true`, `debuggable=false`)
 - **Local Build Output Path**: `android/app/build/outputs/apk/release/app-release.apk`
-- **APK SHA-256**: `33a2b1526b880d6867fb2fd2ed6f4dc781228ef12e698b325a94005c1019bc3a`
+- **APK SHA-256**: `70584ce6ad2d5f6540619367afa373476c6cf3c5aa43256495d2dc81946f170d`
 - **Verified `aapt2 dump permissions` Output**:
   - `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `READ_PHONE_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `VIBRATE`
   - **`android.permission.INTERNET`: NOT PRESENT**

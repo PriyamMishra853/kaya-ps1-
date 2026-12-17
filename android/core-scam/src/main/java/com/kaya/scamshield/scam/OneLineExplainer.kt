@@ -77,11 +77,14 @@ object OneLineExplainer {
             "digital-arrest", "digital arrest", "arrest", "warrant", "cbi", "police",
             "cyber", "giraftari", "fir", "custody", "digital_arrest_police"
         )
-        val hasUtilityOrTax = containsAny(
+        val hasUtility = containsAny(
             sig,
             "electricity", "bijli", "bses", "tpddl", "msedcl", "tata power",
-            "power-cut", "power-disconnection", "utility",
-            "challan", "tax", "electricity_utility", "tax_challan_threat"
+            "power-cut", "power-disconnection", "utility", "electricity_utility"
+        )
+        val hasTaxOrChallan = containsAny(
+            sig,
+            "challan", "echallan", "income tax", "traffic", "tax_challan_threat"
         )
         val hasJobOrLottery = containsAny(
             sig,
@@ -102,7 +105,8 @@ object OneLineExplainer {
                 hasCourierDrugs && hasPoliceArrest -> "CAUTION — UNVERIFIED PARCEL & POLICE CLAIM"
                 hasPoliceArrest -> "CAUTION — UNVERIFIED POLICE / LEGAL CLAIM"
                 hasCourierDrugs -> "CAUTION — SUSPICIOUS PARCEL / CUSTOMS CLAIM"
-                hasUtilityOrTax -> "CAUTION — VERIFY UTILITY / PENALTY CLAIM"
+                hasUtility -> "CAUTION — VERIFY UTILITY / POWER CLAIM"
+                hasTaxOrChallan -> "CAUTION — VERIFY TAX / CHALLAN CLAIM"
                 hasMoneyTransfer -> "CAUTION — VERIFY PAYMENT / UPI REQUEST"
                 hasOtpPin -> "CAUTION — VERIFY BANK / KYC CLAIM"
                 else -> "CAUTION — SUSPICIOUS CALL CUE"
@@ -112,7 +116,8 @@ object OneLineExplainer {
         return when {
             hasCourierDrugs && hasPoliceArrest -> "SCAM ALERT — FAKE COURIER & POLICE THREAT"
             hasPoliceArrest -> "SCAM ALERT — FAKE POLICE / DIGITAL ARREST"
-            hasUtilityOrTax -> "SCAM ALERT — FAKE UTILITY / POWER-CUT THREAT"
+            hasUtility -> "SCAM ALERT — FAKE UTILITY / POWER-CUT THREAT"
+            hasTaxOrChallan -> "SCAM ALERT — FAKE TAX / E-CHALLAN THREAT"
             hasScreenShare -> "SCAM ALERT — DO NOT INSTALL / SCREEN-SHARE"
             hasCourierDrugs -> "SCAM ALERT — FAKE COURIER / PARCEL THREAT"
             hasJobOrLottery -> "SCAM ALERT — FAKE OFFER / FEE TRAP"

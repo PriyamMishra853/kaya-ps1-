@@ -47,7 +47,7 @@ object HinglishNormalizer {
     private const val VIRAMA = '्'
     private const val NUKTA = '़'
 
-    private val ARTIFACT_REGEX = Regex("""\[[^\]]*\]|\([^)]*\)""")
+    private val ARTIFACT_REGEX = Regex("""\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪[^♪]*♪""")
     private val NUMBER_COMMA_REGEX = Regex("""(\d),(\d)""")
     private val PUNCT_CLEAN_REGEX = Regex("""[^\p{L}\p{N}\s/+]""")
     private val MULTI_SPACE_REGEX = Regex("""\s+""")

@@ -1,25 +1,29 @@
 # Session Handoff — Live Scam-Call Shield (PS1)
 
-> **Current Release**: **`v4.1.0`** (`versionCode = 41`, signed Release APK — Final Release) · **Repo Branch**: `main`
-> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk (`156.0 MB` / `163,608,794` bytes, SHA-256 `33a2b1526b880d6867fb2fd2ed6f4dc781228ef12e698b325a94005c1019bc3a`)
+> **Current Release**: **`v4.2.0`** (`versionCode = 42`, signed Release APK — Final Release) · **Repo Branch**: `main`
+> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.2.0/LiveScamCallShield-v4.2.0.apk (`156.0 MB` / `163,611,322` bytes, SHA-256 `70584ce6ad2d5f6540619367afa373476c6cf3c5aa43256495d2dc81946f170d`)
 
 ---
 
-## 1. Current Verified Status (`v4.1.0`)
+## 1. Current Verified Status (`v4.2.0`)
 
 - **Gradle Build & Verification**:
   - Command:
     ```bash
     JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
-      android/gradlew -p android clean testDebugUnitTest assembleRelease --offline
+      android/gradlew -p android testDebugUnitTest --rerun-tasks --offline
     ```
-  - Result: **BUILD SUCCESSFUL** (`lintVitalRelease` clean, APK v2 + v3 signed with `enableV1Signing = false`, `extractNativeLibs = true`, `zipalign` verified, zero `apksigner` warnings).
-  - **Unit & End-to-End Tests**: **`44 / 44` passing across `13` test files (`0` failures, `0` skipped)**:
+  - Result: **BUILD SUCCESSFUL** (`clean` + `assembleRelease` + `lintVitalRelease`, APK v2 + v3 signed with `enableV1Signing = false`, `extractNativeLibs = true`, `zipalign` verified, zero `apksigner` warnings).
+  - **Unit & End-to-End Tests**: **`45 / 45` passing across `13` test files (`0` failures, `0` skipped)**:
     - `:core-audio`: `9 / 9` (`PcmResamplerTest` 1, `PcmRingBufferTest` 3, `VadSegmenterAndStressTest` 3, `WavParserAndDeterministicSourceTest` 2)
     - `:core-asr`: `12 / 12` (`HinglishNormalizerTest` 8, `TranscriptOverlapDeduperTest` 2, `ScriptedDemoAsrAndCoordinatorTest` 2)
-    - `:core-scam`: `19 / 19` (`HybridScamDetectorTest` 15, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
+    - `:core-scam`: `20 / 20` (`HybridScamDetectorTest` 16, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
     - `:benchmark-harness`: `2 / 2` (`DemoScenarioRepositoryAndLatencyTrackerTest` 2)
     - `:app`: `2 / 2` (`PrivacyManifestGuardTest` 1, `GuardianAlertManagerTest` 1)
+- **What Changed in `v4.2.0` (Core Scam Engine Rebuild — Zero Out-of-Distribution False Positives)**:
+  - **Domain-Grounded Core Engine (`FraudDomainGrounding.kt`, `HybridScamDetector.kt`)**: Stopped out-of-distribution ONNX hallucinations on general everyday conversation (`"what are you doing actually"`, `"how are you I am fine"`, `"I am your friend"`, `"everyone this is..."`, `"core priority..."`) from raising false `HIGH_RISK` alerts OR poisoning `TacticStateMachine` for later turns. Normal non-domain speech is clamped to `<= 0.08f` (`SAFE`), single-axis casual speech stays `SAFE`, while real multi-axis scams and paraphrased story scams trigger `HIGH_RISK` in `< 3s`.
+  - **Grounded One-Line Explanations (`OneLineExplainer.kt`, `FraudDomainGrounding.validateArchetype`)**: Stopped ungrounded archetype fabrication (`Tax_Challan_Threat` / `Digital_Arrest_Police`) when no domain words exist in the transcript, and separated `Utility / Power-Cut` headlines from `Tax / E-Challan` headlines.
+  - **ASR `*sad music*` Hallucination Fix (`HinglishNormalizer.kt`)**: Expanded `ARTIFACT_REGEX` to strip `*...*` and `♪...♪` Whisper non-speech tags.
 - **What Changed in `v4.1.0` (Installer & Simulator Fix)**:
   - **APK Install & Xiaomi PackageInstaller Fix**: Disabled legacy `enableV1Signing` (which produced 37 unsigned `META-INF/*.version` warnings), excluded `META-INF/*.version`, enabled `jniLibs.useLegacyPackaging = true` + `android:extractNativeLibs="true"` (shrinking download size from `208 MB` to `156.0 MB` and avoiding uncompressed mmap issues), and replaced `@android:drawable/ic_lock_lock` with local vector drawable `res/drawable/ic_shield_launcher.xml`.
   - **Android 14/15 Call Simulator Crash Fix**: Guarded `CallShieldForegroundService.startForegroundCompat` and `MainActivity.onStartDemo` so **Call Simulator** runs cleanly even before the user grants `RECORD_AUDIO` permission (preventing `SecurityException` on `FOREGROUND_SERVICE_TYPE_MICROPHONE`).

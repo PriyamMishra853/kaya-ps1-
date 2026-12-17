@@ -80,6 +80,7 @@ class HybridScamDetector(
         }
 
         val t1 = tier1Matcher.match(clauseText)
+        val grounding = FraudDomainGrounding.analyze(clauseText)
         val onnxTurnText = if (incomingTokens.size >= 4) {
             cleaned
         } else {
@@ -97,6 +98,10 @@ class HybridScamDetector(
         val meaningfulTokens = clauseTokens.filter { it !in GREETING_FILLER_TOKENS }
         val substantiveNonMoneyTokens = meaningfulTokens.filter { !CASUAL_MONEY_NUMBER_TOKEN.matches(it) }
         val hasCorroboratedTier1Trigger = !t1.isNegated && t1.matchedTriggers.any { it.category != "BENIGN_ADVISORY" }
+        val hasDomainEvidence = hasCorroboratedTier1Trigger ||
+            grounding.hasStrongExploitOrLegalAnchor ||
+            (grounding.hasCoercionOrThreat && grounding.axisCount >= 2)
+        val allowNeuralStateIntoMachine = !t1.isNegated && hasDomainEvidence
         val distinctTurns = synchronized(rollingTurns) { rollingTurns.size }
 
         var riskScore: Float
@@ -104,9 +109,24 @@ class HybridScamDetector(
         val snapshot: RollingTacticSnapshot
 
         if (t2.hasTransformerOutputs) {
-            val s1Turn = maxOf(t1.impersonationScore, if (t1.isNegated) 0f else t2.impersonation)
-            val s2Turn = maxOf(t1.panicScore, if (t1.isNegated) 0f else t2.panicCoercion)
-            val s3Turn = if (t1.isNegated) 0f else maxOf(t1.exploitScore, t2.exploitHook)
+            val s1Turn = when {
+                t1.isNegated -> 0f
+                allowNeuralStateIntoMachine -> maxOf(t1.impersonationScore, t2.impersonation)
+                grounding.axisCount == 1 -> t1.impersonationScore
+                else -> 0f
+            }
+            val s2Turn = when {
+                t1.isNegated -> 0f
+                allowNeuralStateIntoMachine -> maxOf(t1.panicScore, t2.panicCoercion)
+                grounding.axisCount == 1 -> t1.panicScore
+                else -> 0f
+            }
+            val s3Turn = when {
+                t1.isNegated -> 0f
+                allowNeuralStateIntoMachine -> maxOf(t1.exploitScore, t2.exploitHook)
+                grounding.axisCount == 1 -> t1.exploitScore
+                else -> 0f
+            }
             val benignTurn = if (t1.isNegated) maxOf(t1.benignScore, 0.88f) else t1.benignScore
 
             snapshot = stateMachine.recordAndEvaluate(
@@ -115,10 +135,15 @@ class HybridScamDetector(
                 panicCoercion = s2Turn,
                 exploitHook = s3Turn,
                 benignAdvisory = benignTurn,
-                triggers = t1.matchedTriggers
+                triggers = if (hasDomainEvidence || grounding.axisCount > 0) t1.matchedTriggers else emptyList()
             )
 
-            val effPScam = if (t1.isNegated) minOf(t2.pScam, 0.32f) else t2.pScam
+            val effPScam = when {
+                t1.isNegated -> minOf(t2.pScam, 0.32f)
+                !hasDomainEvidence && grounding.axisCount == 0 -> minOf(t2.pScam, 0.08f)
+                !hasDomainEvidence && grounding.axisCount == 1 -> minOf(t2.pScam, 0.25f)
+                else -> t2.pScam
+            }
             val l1ExploitScore = if (t1.isNegated) {
                 0f
             } else {
@@ -139,7 +164,7 @@ class HybridScamDetector(
             }
 
             val semanticActivity = maxOf(s1, s2, s3, effPScam)
-            val acousticBoost = if (semanticActivity >= 0.32f && meaningfulTokens.isNotEmpty()) {
+            val acousticBoost = if (semanticActivity >= 0.32f && meaningfulTokens.isNotEmpty() && hasDomainEvidence) {
                 (acousticStressScore.coerceIn(0f, 1f) * 0.12f).coerceAtMost(0.12f)
             } else {
                 0f
@@ -153,12 +178,14 @@ class HybridScamDetector(
 
             var rawRisk = (core + arcBonus + acousticBoost - benignDamping).coerceIn(0f, 1f)
 
-            // Intent Convergence & Greeting / Stage-1 Opener Protection:
-            // 1. Short greetings/fillers and pure Stage-1 organization intros without panic/coercion (S2)
-            //    or exploit hook (S3) must stay strictly SAFE.
+            // Intent Convergence & Domain-Grounded Safety Gates:
+            // 1. Out-of-distribution general speech without fraud-domain anchors stays strictly SAFE.
+            // 2. Greetings, casual money phrases, and pure Stage-1 intros without coercion/exploit stay SAFE.
             val t1ExploitConfirmed = !t1.isNegated && t1.exploitScore >= 0.55f
-            val onnxExploitCorroborated = !t1.isNegated && s3 >= 0.62f && (s1 >= 0.38f || s2 >= 0.42f)
-            val stageEscalated = (s1 >= 0.42f && s2 >= 0.46f) || t1ExploitConfirmed || onnxExploitCorroborated
+            val onnxExploitCorroborated = !t1.isNegated && allowNeuralStateIntoMachine && s3 >= 0.62f && (s1 >= 0.38f || s2 >= 0.42f)
+            val stageEscalated = t1ExploitConfirmed ||
+                onnxExploitCorroborated ||
+                (allowNeuralStateIntoMachine && s1 >= 0.42f && s2 >= 0.46f)
             val isPureStage1Intro = (s1 >= 0.40f || t1.impersonationScore >= 0.40f) &&
                 s2 < 0.42f && s3 < 0.45f && t1.panicScore < 0.35f && t1.exploitScore < 0.35f &&
                 !stageEscalated
@@ -171,11 +198,16 @@ class HybridScamDetector(
 
             if (isPureGreeting || isCasualMoneyOrShortPhrase || t1.isNegated) {
                 rawRisk = minOf(rawRisk, 0.22f)
+            } else if (!hasDomainEvidence && grounding.axisCount == 0) {
+                rawRisk = minOf(rawRisk, 0.08f)
+            } else if (!hasCorroboratedTier1Trigger && grounding.axisCount == 1 && !grounding.hasStrongExploitOrLegalAnchor) {
+                rawRisk = minOf(rawRisk, 0.28f)
             } else if (isPureStage1Intro) {
                 rawRisk = minOf(rawRisk, (modelConfig.tauCaution - 0.10f).coerceAtLeast(0.40f))
             } else {
                 // 3. Uncorroborated single-turn spike stays SAFE unless corroborated across turns/context
-                val sustainedContext = (distinctTurns >= 2 || substantiveNonMoneyTokens.size >= 6) &&
+                val sustainedContext = allowNeuralStateIntoMachine &&
+                    (distinctTurns >= 2 || substantiveNonMoneyTokens.size >= 6) &&
                     effPScam >= modelConfig.tauCaution &&
                     (s1 >= 0.38f || s2 >= 0.46f)
                 if (!hasCorroboratedTier1Trigger && !stageEscalated && !sustainedContext) {
@@ -260,7 +292,8 @@ class HybridScamDetector(
             }
         }
 
-        val predictedArch = if (t2.topArchetypeProb >= 0.35f) t2.topArchetype else null
+        val rawArch = if (t2.topArchetypeProb >= 0.35f) t2.topArchetype else null
+        val predictedArch = FraudDomainGrounding.validateArchetype(rawArch, grounding, snapshot.recentTriggers)
         val oneLineReason = OneLineExplainer.explain(
             riskLevel = riskLevel,
             snapshot = snapshot,

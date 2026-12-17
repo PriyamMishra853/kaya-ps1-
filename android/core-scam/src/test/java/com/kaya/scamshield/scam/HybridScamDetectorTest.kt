@@ -414,4 +414,70 @@ class HybridScamDetectorTest {
         assertTrue("Expected CAUTION or HIGH_RISK on multi-turn utility coercion", escalated.riskLevel != RiskLevel.SAFE)
         assertTrue(escalated.oneLineReason.isNotBlank())
     }
+
+    @Test
+    fun `TC14 General English and Hinglish conversation never false-alerts or poisons StateMachine even under severe ONNX hallucination`() = runTest {
+        val cl = requireNotNull(javaClass.classLoader)
+        val ontology = ScamOntologyLoader.load(requireNotNull(cl.getResourceAsStream("rules/scam_ontology_v1.json")))
+        val cfg = ScamModelConfig.fromJsonStream(requireNotNull(cl.getResourceAsStream("models/scam_model_config.json")))
+
+        // Worst-case hallucinating Transformer outputting Police/Tax HIGH_RISK on normal conversation
+        val hallucinatingOnnx = object : Tier2IntentScorer {
+            override val backendName = "HallucinatingOnnxMock"
+            override fun score(canonicalText: String) = scoreWithContext(canonicalText, "")
+            override fun scoreWithContext(latestTurn: String, contextWindowText: String) = Tier2IntentScores(
+                impersonation = 0.89f,
+                panicCoercion = 0.91f,
+                exploitHook = 0.82f,
+                benignAdvisory = 0.02f,
+                latencyMs = 8L,
+                pScam = 0.95f,
+                topArchetype = if (latestTurn.contains("friend")) "Digital_Arrest_Police" else "Tax_Challan_Threat",
+                topArchetypeProb = 0.88f,
+                hasTransformerOutputs = true
+            )
+            override fun release() = Unit
+        }
+        val d = HybridScamDetector(ontology = ontology, tier2Scorer = hallucinatingOnnx, modelConfig = cfg)
+
+        val everydayTalk = listOf(
+            "things do not go in this what is your core priority in selecting who is done.",
+            "everyone this is preamisra what are you doing? *sad music*",
+            "how are you I am fine, what are you doing actually?",
+            "What are you doing? Actually, I am your friend.",
+            "Hey good morning, what are you doing today?",
+            "I am calling you to ask if we are meeting at 5 PM for dinner.",
+            "Kal office mein bahut kaam tha shaam ko ghar aa raha hoon."
+        )
+        for ((idx, line) in everydayTalk.withIndex()) {
+            val v = d.evaluate(
+                canonicalText = HinglishNormalizer.normalize(line),
+                rawText = line,
+                acousticStressScore = 0.85f,
+                timestampMs = (idx + 1) * 2_000L
+            )
+            assertEquals("False positive on normal talk '$line': ${v.alertTitle} / ${v.oneLineReason}", RiskLevel.SAFE, v.riskLevel)
+            assertEquals("StateMachine poisoned on '$line'", TacticStage.S0_NEUTRAL, v.activeStage)
+            assertTrue("Expected riskScore <= 0.15, got ${v.riskScore}", v.riskScore <= 0.15f)
+        }
+
+        // Next, if caller mentions a single casual money line ("5000 cash"), no poisoned state triggers
+        val cashAfter = d.evaluate(
+            canonicalText = HinglishNormalizer.normalize("Can you bring 5000 cash for the party?"),
+            rawText = "Can you bring 5000 cash for the party?",
+            acousticStressScore = 0.5f,
+            timestampMs = 18_000L
+        )
+        assertEquals(RiskLevel.SAFE, cashAfter.riskLevel)
+
+        // Finally, if the caller turns into a real scam, it STILL triggers HIGH_RISK immediately
+        val realScam = d.evaluate(
+            canonicalText = HinglishNormalizer.normalize("Sir aapka bank account block hoga abhi OTP bataiye"),
+            rawText = "Sir aapka bank account block hoga abhi OTP bataiye",
+            acousticStressScore = 0.75f,
+            timestampMs = 22_000L
+        )
+        assertEquals(RiskLevel.HIGH_RISK, realScam.riskLevel)
+        assertTrue(realScam.oneLineReason.contains("OTP", ignoreCase = true))
+    }
 }
