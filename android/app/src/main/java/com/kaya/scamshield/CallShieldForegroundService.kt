@@ -1,5 +1,6 @@
 package com.kaya.scamshield
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,11 +8,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /**
  * Sticky ForegroundService keeping on-device call analysis alive during active calls,
@@ -60,14 +63,22 @@ class CallShieldForegroundService : Service() {
 
     private fun startForegroundCompat(statusText: String) {
         val notification = buildStatusNotification(statusText)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                STATUS_NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            )
-        } else {
-            startForeground(STATUS_NOTIFICATION_ID, notification)
+        val hasMic = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasMic) {
+                startForeground(
+                    STATUS_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(STATUS_NOTIFICATION_ID, notification)
+            }
+        } catch (_: Throwable) {
+            // Allow simulator execution without crashing on Android 14+ if mic permission isn't granted yet
         }
     }
 
@@ -86,7 +97,7 @@ class CallShieldForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, STATUS_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_shield_launcher)
             .setContentTitle("Live Scam-Call Shield")
             .setContentText(statusText)
             .setOngoing(true)

@@ -1,25 +1,29 @@
 # Session Handoff — Live Scam-Call Shield (PS1)
 
-> **Current Release**: **`v4.0.0`** (`versionCode = 40`, signed Release APK — Final Release) · **Repo Branch**: `main`
-> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/latest/download/LiveScamCallShield-v4.0.0.apk (`198.8 MB` / `208,485,013` bytes, SHA-256 `38f250879942f402f5f437c56ee7d85e64d6ecd9ae9499b011b260aaf34894d4`)
+> **Current Release**: **`v4.1.0`** (`versionCode = 41`, signed Release APK — Final Release) · **Repo Branch**: `main`
+> **Direct APK Download**: https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk (`156.0 MB` / `163,608,794` bytes, SHA-256 `33a2b1526b880d6867fb2fd2ed6f4dc781228ef12e698b325a94005c1019bc3a`)
 
 ---
 
-## 1. Current Verified Status (`v4.0.0`)
+## 1. Current Verified Status (`v4.1.0`)
 
 - **Gradle Build & Verification**:
   - Command:
     ```bash
     JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
-      android/gradlew -p android testDebugUnitTest --rerun-tasks --offline
+      android/gradlew -p android clean testDebugUnitTest assembleRelease --offline
     ```
-  - Result: **BUILD SUCCESSFUL** (`assembleRelease` + `lintVitalRelease` clean, APK v2 + v3 signed via `~/.android/kaya_release.jks`).
+  - Result: **BUILD SUCCESSFUL** (`lintVitalRelease` clean, APK v2 + v3 signed with `enableV1Signing = false`, `extractNativeLibs = true`, `zipalign` verified, zero `apksigner` warnings).
   - **Unit & End-to-End Tests**: **`44 / 44` passing across `13` test files (`0` failures, `0` skipped)**:
     - `:core-audio`: `9 / 9` (`PcmResamplerTest` 1, `PcmRingBufferTest` 3, `VadSegmenterAndStressTest` 3, `WavParserAndDeterministicSourceTest` 2)
     - `:core-asr`: `12 / 12` (`HinglishNormalizerTest` 8, `TranscriptOverlapDeduperTest` 2, `ScriptedDemoAsrAndCoordinatorTest` 2)
     - `:core-scam`: `19 / 19` (`HybridScamDetectorTest` 15, `Tier1FuzzyMatcherTest` 2, `WordPieceTokenizerTest` 2)
     - `:benchmark-harness`: `2 / 2` (`DemoScenarioRepositoryAndLatencyTrackerTest` 2)
     - `:app`: `2 / 2` (`PrivacyManifestGuardTest` 1, `GuardianAlertManagerTest` 1)
+- **What Changed in `v4.1.0` (Installer & Simulator Fix)**:
+  - **APK Install & Xiaomi PackageInstaller Fix**: Disabled legacy `enableV1Signing` (which produced 37 unsigned `META-INF/*.version` warnings), excluded `META-INF/*.version`, enabled `jniLibs.useLegacyPackaging = true` + `android:extractNativeLibs="true"` (shrinking download size from `208 MB` to `156.0 MB` and avoiding uncompressed mmap issues), and replaced `@android:drawable/ic_lock_lock` with local vector drawable `res/drawable/ic_shield_launcher.xml`.
+  - **Android 14/15 Call Simulator Crash Fix**: Guarded `CallShieldForegroundService.startForegroundCompat` and `MainActivity.onStartDemo` so **Call Simulator** runs cleanly even before the user grants `RECORD_AUDIO` permission (preventing `SecurityException` on `FOREGROUND_SERVICE_TYPE_MICROPHONE`).
+  - **All README Buttons Fixed**: Replaced special-character shields.io badge URLs with clean URL-safe badges pointing directly to `https://github.com/PriyamMishra853/kaya-ps1-/releases/download/v4.1.0/LiveScamCallShield-v4.1.0.apk` and `https://github.com/PriyamMishra853/kaya-ps1-/releases/tag/v4.1.0`.
 - **What Changed in `v4.0.0`**:
   - **All 3 Speech Models Work Race-Free (`Hinglish (EN)`, `Hindi`, `Auto`)**: Added `AsrPipelineCoordinator.unbindAndJoin()`, synchronized `SherpaOnnxAsrEngine.recognizerLock` + `@Volatile released`, `SileroVadProcessor` release guard, `ShieldOrchestrator.sessionMutex`, and expanded Devanagari canonicalizations in `HinglishNormalizer.kt`.
   - **Continuous Transcript Box & `~2s` Read Cadence**: Tuned `VadSegmenter` (`strideFrames = 45` / `1440 ms`, `maxWindowFrames = 125` / `4.0 s`, `hangoverFrames = 18` / `576 ms` natural pause break), added rolling overlap splicing (`mergeRollingUtteranceText`), and replaced choppy per-line boxes in `ShieldDashboardScreen.kt` (`TranscriptConsoleCard`) with one unified scrolling transcript box breaking cleanly at pauses.

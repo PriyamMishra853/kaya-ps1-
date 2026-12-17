@@ -161,7 +161,11 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onStartDemo = {
-                            CallShieldForegroundService.startDemo(this, state.selectedScenarioId)
+                            if (state.hasMicPermission) {
+                                CallShieldForegroundService.startDemo(this, state.selectedScenarioId)
+                            } else {
+                                orchestrator.startDeterministicDemo(state.selectedScenarioId)
+                            }
                         },
                         onUploadAudio = {
                             audioFilePickerLauncher.launch(arrayOf("audio/*"))
@@ -170,7 +174,11 @@ class MainActivity : ComponentActivity() {
                             orchestrator.simulateCallerTurn(text)
                         },
                         onStopAndWipe = {
-                            CallShieldForegroundService.stopAndWipe(this)
+                            orchestrator.stopAndWipeSession()
+                            try {
+                                CallShieldForegroundService.stopAndWipe(this)
+                            } catch (_: Exception) {
+                            }
                         },
                         onClearBenchmarks = {
                             orchestrator.clearLatencyBenchmarks()
